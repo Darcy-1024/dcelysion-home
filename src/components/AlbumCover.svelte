@@ -12,5 +12,5 @@
     <span>暂无封面</span>
   </div>
 {:else}
-  <img class="album-cover" {src} {alt} width="104" height="104" onerror={() => { failed = true; }} />
+  <img class="album-cover" {src} {alt} width="100" height="100" onerror={() => { failed = true; }} />
 {/if}

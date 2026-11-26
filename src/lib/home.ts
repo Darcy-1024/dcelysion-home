@@ -3,6 +3,8 @@ export interface Social {
   icon: string;
   url?: string;
   encodedEmail?: string;
+  label?: string;
+  title?: string;
 }
 export interface HomeData {
   profile: { name: string; bio: string; avatar: string };

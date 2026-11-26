@@ -2,27 +2,33 @@
   "profile": {
     "name": "东方未晞",
     "bio": "唯有那份炫目，未曾忘却",
-    "avatar": "/assets/blog/profile/asuka.jpg"
+    "avatar": "/assets/blog/profile/asuka.webp"
   },
   "socials": [
     {
       "name": "QQ",
       "icon": "fa7-brands:qq",
-      "url": "https://qm.qq.com/q/Nql06wlskw"
+      "url": "https://qm.qq.com/q/Nql06wlskw",
+      "label": "QQ（新标签页）",
+      "title": "QQ"
     },
     {
       "name": "Email",
       "icon": "fa7-solid:envelope",
-      "encodedEmail": "bGluNTA3NzkzNDY1QGdtYWlsLmNvbQ=="
+      "encodedEmail": "bGluNTA3NzkzNDY1QGdtYWlsLmNvbQ==",
+      "label": "发送邮件",
+      "title": "邮箱"
     },
     {
       "name": "Bilibili",
       "icon": "fa7-brands:bilibili",
-      "url": "https://space.bilibili.com/83533320"
+      "url": "https://space.bilibili.com/83533320",
+      "label": "哔哩哔哩（新标签页）",
+      "title": "B站"
     }
   ],
   "blogUrl": "https://blog.dcelysion.cn/",
-  "logo": "/assets/brand/dcelysion-portal-v3-dark.png",
+  "logo": "/assets/brand/dcelysion-portal-v3-dark.webp",
   "defaultWallpaper": {
     "desktop": { "video": "https://wallpapers.dcelysion.cn/desktop/elysia-gate-2560x1344.mp4", "poster": "/assets/wallpapers/elysia-desktop.webp" },
     "mobile": { "video": "https://wallpapers.dcelysion.cn/mobile/elysia-gate-952x1344.mp4", "poster": "/assets/wallpapers/elysia-mobile.webp" }
@@ -93,7 +99,7 @@
     {
       "id": "track-1",
       "name": "羽根",
-      "artist": " 折戸伸治/Key ",
+      "artist": "折戸伸治/Key",
       "url": "https://music.dcelysion.cn/tracks/hane-orito-shinji-8f927736.flac",
       "cover": "https://music.dcelysion.cn/covers/hane-c245b3c0.avif",
       "lrc": "[00:00.00]纯音乐"

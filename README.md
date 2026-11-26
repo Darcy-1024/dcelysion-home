@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/assets/brand/dcelysion-portal-v3-dark.png" alt="DcElysion" width="260" />
+<img src="public/assets/brand/dcelysion-portal-v3-dark.webp" alt="DcElysion" width="260" />
 
 # DcElysion Home
 

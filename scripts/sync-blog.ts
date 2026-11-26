@@ -1,7 +1,11 @@
+import { execFile } from 'node:child_process';
 import { copyFile, lstat, mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import ts from 'typescript';
+
+const runFile = promisify(execFile);
 
 /** Explicit snapshot sync; normal builds use the checked-in snapshot only. */
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -151,22 +155,24 @@ async function main() {
     const matches = links.filter((link) => link.name === name);
     if (matches.length !== 1) throw new Error(`Expected exactly one social link: ${name}`);
     const link = matches[0];
-    const icon = string(link.icon, `${name}.icon`);
+    const icon = string(link.icon, `${name}.icon`).trim();
     if (name === 'Email') {
-      const emailUrl = string(link.url, 'Email.url');
+      const emailUrl = string(link.url, 'Email.url').trim();
       if (!/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(emailUrl) || /[?#]/.test(emailUrl)) throw new Error('Expected a plain mailto address for Email');
-      return { name, icon, encodedEmail: Buffer.from(emailUrl.slice(7), 'utf8').toString('base64') };
+      return { name, icon, encodedEmail: Buffer.from(emailUrl.slice(7), 'utf8').toString('base64'), label: '发送邮件', title: '邮箱' };
     }
-    return { name, icon, url: httpUrl(link.url, `${name}.url`) };
+    const label = name === 'Bilibili' ? '哔哩哔哩（新标签页）' : `${name}（新标签页）`;
+    const title = name === 'Bilibili' ? 'B站' : name;
+    return { name, icon, url: httpUrl(link.url, `${name}.url`), label, title };
   });
   const music = object(JSON.parse(await readFile(await sourceFile(source, 'src/config/manifests/music.json'), 'utf8')), 'music manifest');
   const ids = new Set<string>();
   const tracks = array(music.tracks, 'music.tracks').map((value, index) => {
     const item = object(value, `tracks[${index}]`);
-    const id = string(item.id, 'track.id');
+    const id = string(item.id, 'track.id').trim();
     if (ids.has(id)) throw new Error(`Duplicate music track id: ${id}`);
     ids.add(id);
-    return { id, name: string(item.name, 'track.name'), artist: string(item.artist, 'track.artist'), url: httpUrl(item.url, 'track.url'), cover: httpUrl(item.cover, 'track.cover'), ...(item.lrc === undefined ? {} : { lrc: string(item.lrc, 'track.lrc') }) };
+    return { id, name: string(item.name, 'track.name').trim(), artist: string(item.artist, 'track.artist').trim(), url: httpUrl(item.url, 'track.url'), cover: httpUrl(item.cover, 'track.cover'), ...(item.lrc === undefined ? {} : { lrc: string(item.lrc, 'track.lrc') }) };
   });
   const accentHue = site(['themeColor', 'hue']);
   if (typeof accentHue !== 'number' || !Number.isFinite(accentHue) || accentHue < 0 || accentHue > 360) throw new Error('themeColor.hue must be between 0 and 360');
@@ -174,8 +180,17 @@ async function main() {
     const value = wallpapers(['src', device]);
     return Promise.all((typeof value === 'string' ? [value] : array(value, `wallpapers.${device}`)).map((item) => asset(source, item, category)));
   };
+  let avatarUrl = await asset(source, profile(['avatar']), 'profile');
+  let avatarCopy: Copy | undefined;
+  if (avatarUrl.startsWith('/assets/blog/profile/')) {
+    avatarCopy = copies.pop();
+    if (avatarCopy) {
+      const stem = path.basename(avatarCopy.destination, path.extname(avatarCopy.destination));
+      avatarUrl = `/assets/blog/profile/${stem}.webp`;
+    }
+  }
   const home = {
-    profile: { name: string(homeOverrides.profile.name, 'home.profile.name'), bio: string(profile(['bio']), 'profile.bio'), avatar: await asset(source, profile(['avatar']), 'profile') },
+    profile: { name: string(homeOverrides.profile.name, 'home.profile.name').trim(), bio: string(profile(['bio']), 'profile.bio').trim(), avatar: avatarUrl },
     logo: homeOverrides.logo,
     defaultWallpaper: homeOverrides.defaultWallpaper,
     socials, blogUrl: httpUrl(site(['site_url']), 'site_url'),
@@ -193,11 +208,24 @@ async function main() {
     targets.set(copy.destination, copy.source);
   }
   const output = path.join(projectRoot, 'src/data/home.json');
-  for (const target of [...targets.keys(), output]) await safeOutput(target);
+  const avatarWebp = avatarCopy ? path.join(projectRoot, 'public', avatarUrl.slice(1)) : undefined;
+  for (const target of [...targets.keys(), ...(avatarWebp ? [avatarWebp, avatarCopy!.destination] : []), output]) await safeOutput(target);
   // All input is validated before any writes; no directory cleanup or unrelated deletion.
   for (const [destination, input] of targets) {
     await mkdir(path.dirname(destination), { recursive: true });
     await copyFile(input, destination);
+  }
+  if (avatarCopy && avatarWebp) {
+    await mkdir(path.dirname(avatarWebp), { recursive: true });
+    const convertAvatar = async (bin: string) => {
+      await runFile(bin, [avatarCopy.source, '-resize', '450x450^', '-gravity', 'center', '-extent', '450x450', '-quality', '88', avatarWebp]);
+    };
+    try {
+      await convertAvatar('magick').catch(() => convertAvatar('C:\\Program Files\\ImageMagick-7.1.2-Q16-HDRI\\magick.exe'));
+    } catch {
+      await copyFile(avatarCopy.source, avatarCopy.destination);
+      home.profile.avatar = `/assets/blog/profile/${path.basename(avatarCopy.destination)}`;
+    }
   }
   await mkdir(path.dirname(output), { recursive: true });
   await writeFile(output, `${JSON.stringify(home, null, 2)}\n`, 'utf8');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
-import { BlogRouter, BLOG_ROUTE_KEY, BLOG_ROUTE_VERSION, BLOG_ORIGINS, PROBE_PATH, PROBE_SHA256, blogHref, chooseBlogSource } from './blog-route';
+import { BlogRouter, BLOG_ROUTE_KEY, BLOG_ROUTE_VERSION, BLOG_ORIGINS, PROBE_PATH, PROBE_SHA256, blogHref, chooseBlogSource, resolveBlogHref, usesManagedBlogRoute } from './blog-route';
 
 const bytes = new Uint8Array(Buffer.concat(Array.from({ length: 1024 }, (_, counter) => createHash('sha256').update(`dcelysion.blog-route.probe-v1:${counter}`).digest())));
 const digest = async (body: Uint8Array) => createHash('sha256').update(body).digest('hex');
@@ -123,4 +123,19 @@ test('production disabled starts no traffic, even explicit retest; href is alway
   const router = new BlogRouter(false, { fetch: async () => { calls++; return response(); }, storage: () => { throw new Error('blocked'); } });
   const unmount = router.mount(() => {}); await wait(5); await router.retest();
   assert.equal(calls, 0); assert.equal(blogHref(router.snapshot.source), 'https://blog.dcelysion.cn/'); unmount();
+});
+test('deferred mount waits for probeOnce and respects custom external blogUrl', async () => {
+  let calls = 0;
+  const { router } = fixture(async () => { calls++; return response(); });
+  const unmount = router.mount(() => {}, { autoProbe: false });
+  await wait(10);
+  assert.equal(calls, 0);
+  await router.probeOnce();
+  await router.probeOnce();
+  assert.equal(calls, 2);
+  assert.equal(usesManagedBlogRoute('https://blog.dcelysion.cn/'), true);
+  assert.equal(usesManagedBlogRoute('https://custom.example.com/blog'), false);
+  assert.equal(resolveBlogHref('https://blog.dcelysion.cn/', 'edgeone'), 'https://blog-eo.dcelysion.cn/');
+  assert.equal(resolveBlogHref('https://custom.example.com/blog', 'edgeone'), 'https://custom.example.com/blog');
+  unmount();
 });

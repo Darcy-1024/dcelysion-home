@@ -30,6 +30,18 @@ interface Dependencies {
 const initialState = (): BlogRouteState => ({ version: BLOG_ROUTE_VERSION, mode: 'auto', source: 'cloudflare', automaticSource: 'cloudflare', status: 'ready', measured: false });
 const isSource = (value: unknown): value is BlogSource => value === 'cloudflare' || value === 'edgeone';
 export function blogHref(source: BlogSource): string { return `${BLOG_ORIGINS[source]}/`; }
+export function usesManagedBlogRoute(configuredUrl?: string): boolean {
+  if (!configuredUrl?.trim()) return true;
+  try {
+    const origin = new URL(configuredUrl).origin;
+    return origin === BLOG_ORIGINS.cloudflare || origin === BLOG_ORIGINS.edgeone;
+  } catch {
+    return true;
+  }
+}
+export function resolveBlogHref(configuredUrl: string | undefined, source: BlogSource): string {
+  return usesManagedBlogRoute(configuredUrl) ? blogHref(source) : configuredUrl!.trim();
+}
 export function chooseBlogSource(cf?: ProbeResult, eo?: ProbeResult): BlogSource {
   if (!cf) return eo ? 'edgeone' : 'cloudflare';
   return eo && eo.elapsed <= cf.elapsed * 0.8 ? 'edgeone' : 'cloudflare';
@@ -112,12 +124,12 @@ export class BlogRouter {
       if (value.status === 'pending') this.save();
     } catch { /* Invalid storage is treated as absent. */ }
   }
-  mount(listener: (state: BlogRouteState) => void): () => void {
+  mount(listener: (state: BlogRouteState) => void, options: { autoProbe?: boolean } = {}): () => void {
     this.load();
     // Wrap subscriptions so repeated use of the same callback still has separate leases.
     const subscription = (state: BlogRouteState) => listener(state);
     this.listeners.add(subscription); listener(this.snapshot);
-    if (this.enabled && !this.attempted && this.scheduled === undefined) {
+    if (options.autoProbe !== false && this.enabled && !this.attempted && this.scheduled === undefined) {
       this.scheduled = setTimeout(() => { this.scheduled = undefined; void this.retest(); }, 0);
     }
     let disposed = false;
@@ -130,6 +142,10 @@ export class BlogRouter {
         if (this.state.status === 'pending') { this.state.status = 'ready'; this.save(); }
       }
     };
+  }
+  async probeOnce(): Promise<void> {
+    if (!this.enabled || this.attempted || !this.listeners.size) return;
+    await this.retest();
   }
   private invalidate() { this.generation++; this.cancelRound?.(); this.cancelRound = undefined; }
   select(mode: 'auto' | BlogSource) {

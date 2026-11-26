@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import {
-  CACHE_TTL, fetchWeather, readSelectedCity, readWeatherCache,
-  saveSelectedCity, weatherSymbol, writeWeatherCache,
+  CACHE_TTL, fetchWeather, formatUpdatedAt, formatWindPower,
+  readSelectedCity, readWeatherCache, saveSelectedCity, weatherIcon, writeWeatherCache,
 } from './weather.ts';
 
 const originalFetch = globalThis.fetch;
@@ -127,12 +127,20 @@ test('invalid cache and unavailable storage are harmless', () => {
   assert.doesNotThrow(() => saveSelectedCity(''));
 });
 
-test('maps common weather descriptions to Unicode symbols', () => {
-  assert.equal(weatherSymbol('晴'), '☀');
-  assert.equal(weatherSymbol('多云'), '⛅');
-  assert.equal(weatherSymbol('阴'), '☁');
-  assert.equal(weatherSymbol('雷阵雨'), '⛈');
-  assert.equal(weatherSymbol('小雨'), '☂');
-  assert.equal(weatherSymbol('雨夹雪'), '❄');
-  assert.equal(weatherSymbol('雾'), '≋');
+test('maps common weather descriptions to linear icon names and formats wind/timestamps', () => {
+  assert.equal(weatherIcon('晴'), 'weather-sun');
+  assert.equal(weatherIcon('多云'), 'weather-partly-cloudy');
+  assert.equal(weatherIcon('阴'), 'weather-cloudy');
+  assert.equal(weatherIcon('雷阵雨'), 'weather-thunder');
+  assert.equal(weatherIcon('小雨'), 'weather-rain');
+  assert.equal(weatherIcon('雨夹雪'), 'weather-snow');
+  assert.equal(weatherIcon('雾'), 'weather-fog');
+  assert.equal(formatWindPower('5-6'), '5-6级');
+  assert.equal(formatWindPower('3'), '3级');
+  assert.equal(formatWindPower('1级'), '1级');
+  assert.equal(formatWindPower('微风'), '微风');
+  assert.equal(formatUpdatedAt('2026-11-17 22:35:00'), '22:35 更新');
+  assert.equal(formatUpdatedAt('2026-11-17 9:05:00'), '09:05 更新');
+  assert.equal(formatUpdatedAt('7 分钟前发布'), '7 分钟前发布');
+  assert.equal(formatUpdatedAt('本地夹具'), '更新于 本地夹具');
 });

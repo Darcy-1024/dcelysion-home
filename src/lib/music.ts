@@ -68,6 +68,12 @@ function preferences(): { volume: number; mode: PlayMode } {
   }
 }
 
+export interface MediaSessionLike {
+  metadata: unknown;
+  playbackState?: 'none' | 'paused' | 'playing';
+  setActionHandler(action: string, handler: ((details?: { seekTime?: number }) => void) | null): void;
+  setPositionState?(state?: { duration?: number; playbackRate?: number; position?: number }): void;
+}
 export interface CoverLoad {
   image: unknown;
   ready: Promise<void>;
@@ -77,6 +83,8 @@ export interface MusicPlayerOptions {
   createAudio?: () => AudioLike;
   loadCover?: (url: string) => CoverLoad;
   canPreload?: () => boolean;
+  mediaSession?: MediaSessionLike | null;
+  createMetadata?: (init: { title: string; artist: string; artwork: { src: string }[] }) => unknown;
 }
 
 function loadCover(url: string): CoverLoad {
@@ -118,14 +126,53 @@ export function createMusicPlayer(
   let candidate: { index: number; audio: AudioLike; failed: boolean; cover?: CoverLoad; cleanup: () => void } | undefined;
   let unbindCurrent = () => {};
   let unbindEnvironment = () => {};
+  let metadataKey = '';
+  const session = options.mediaSession !== undefined
+    ? options.mediaSession
+    : typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { mediaSession?: MediaSessionLike }).mediaSession ?? null
+      : null;
+  const buildMetadata = options.createMetadata ?? ((init) => (
+    typeof MediaMetadata === 'function' ? new MediaMetadata(init) : init
+  ));
   audio.preload = 'none';
   audio.volume = state.volume;
+
+  function syncMediaSession() {
+    if (!session) return;
+    if (state.track && (userRequested || state.playing)) {
+      const key = `${state.track.id}:${state.track.name}:${state.track.artist}:${state.track.cover}`;
+      if (key !== metadataKey) {
+        metadataKey = key;
+        try {
+          session.metadata = buildMetadata({
+            title: state.track.name,
+            artist: state.track.artist,
+            artwork: state.track.cover ? [{ src: state.track.cover }] : [],
+          });
+        } catch { /* Ignore unsupported metadata shapes. */ }
+      }
+    }
+    try {
+      session.playbackState = state.playing ? 'playing' : userRequested ? 'paused' : 'none';
+    } catch { /* Read-only or unsupported playbackState. */ }
+    if (session.setPositionState && state.duration > 0 && Number.isFinite(state.duration)) {
+      try {
+        session.setPositionState({
+          duration: state.duration,
+          playbackRate: 1,
+          position: Math.max(0, Math.min(state.duration, state.currentTime)),
+        });
+      } catch { /* Ignore transient range mismatches. */ }
+    }
+  }
 
   function snapshot(): MusicState {
     return { ...state, track: state.track ? { ...state.track } : null };
   }
   function update(patch: Partial<MusicState>) {
     state = { ...state, ...patch };
+    syncMediaSession();
     for (const fn of subscribers) fn(snapshot());
   }
   function save() {
@@ -313,6 +360,28 @@ export function createMusicPlayer(
   }
   bindCurrent();
   bindEnvironment();
+  if (session) {
+    const actions: [string, (details?: { seekTime?: number }) => void][] = [
+      ['play', () => { if (!state.playing && !state.loading) void start(state.index, !!state.error); }],
+      ['pause', () => {
+        if (state.playing || state.loading) {
+          ++generation; requested = false; audio.pause(); bindCurrent();
+          update({ playing: false, loading: false });
+        }
+      }],
+      ['previoustrack', () => { const index = adjacent(-1); discardCandidate(); void start(index); }],
+      ['nexttrack', () => { void start(candidate?.index ?? adjacent(1)); }],
+      ['seekto', (details) => {
+        if (typeof details?.seekTime === 'number' && Number.isFinite(details.seekTime) && loadedIndex >= 0 && state.duration > 0) {
+          const time = Math.max(0, Math.min(state.duration, details.seekTime));
+          try { audio.currentTime = time; update({ currentTime: time }); } catch { /* Not seekable yet. */ }
+        }
+      }],
+    ];
+    for (const [action, handler] of actions) {
+      try { session.setActionHandler(action, handler); } catch { /* Optional platform action. */ }
+    }
+  }
 
   return {
     subscribe(fn) {

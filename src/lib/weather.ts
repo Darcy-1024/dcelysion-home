@@ -104,13 +104,34 @@ export function saveSelectedCity(city: string): void {
   catch { /* Storage is optional. */ }
 }
 
-export function weatherSymbol(description: string): string {
-  if (/雷/.test(description)) return '⛈';
-  if (/雪/.test(description)) return '❄';
-  if (/雨/.test(description)) return '☂';
-  if (/雾|霾|沙|尘/.test(description)) return '≋';
-  if (/多云/.test(description)) return '⛅';
-  if (/阴|云/.test(description)) return '☁';
-  if (/晴/.test(description)) return '☀';
-  return '☁';
+export type WeatherIcon =
+  | 'weather-sun'
+  | 'weather-partly-cloudy'
+  | 'weather-cloudy'
+  | 'weather-rain'
+  | 'weather-thunder'
+  | 'weather-snow'
+  | 'weather-fog';
+
+export function weatherIcon(description: string): WeatherIcon {
+  if (/雷/.test(description)) return 'weather-thunder';
+  if (/雪/.test(description)) return 'weather-snow';
+  if (/雨/.test(description)) return 'weather-rain';
+  if (/雾|霾|沙|尘/.test(description)) return 'weather-fog';
+  if (/多云/.test(description)) return 'weather-partly-cloudy';
+  if (/阴|云/.test(description)) return 'weather-cloudy';
+  if (/晴/.test(description)) return 'weather-sun';
+  return 'weather-cloudy';
+}
+
+export function formatWindPower(power: string): string {
+  const trimmed = power.trim();
+  return /^\d+(?:\s*[-~～]\s*\d+)?$/.test(trimmed) ? `${trimmed.replace(/\s+/g, '')}级` : trimmed;
+}
+
+export function formatUpdatedAt(updatedAt: string): string {
+  const trimmed = updatedAt.trim();
+  const match = trimmed.match(/(?:^\d{4}-\d{2}-\d{2}[T\s]+|^)(\d{1,2}:\d{2})(?::\d{2})?$/);
+  if (match) return `${match[1].padStart(5, '0')} 更新`;
+  return /更新|发布/.test(trimmed) ? trimmed : `更新于 ${trimmed}`;
 }

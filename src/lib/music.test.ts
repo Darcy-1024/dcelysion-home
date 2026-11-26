@@ -538,3 +538,43 @@ test('blocked storage is safe; only valid volume and mode restore', () => {
     else Reflect.deleteProperty(globalThis, 'localStorage');
   }
 });
+
+test('syncs Media Session metadata, playback state, position and hardware controls', async () => {
+  const handlers = new Map<string, (details?: { seekTime?: number }) => void>();
+  let position: { duration?: number; position?: number } | undefined;
+  const mediaSession = {
+    metadata: null as unknown,
+    playbackState: 'none' as 'none' | 'paused' | 'playing',
+    setActionHandler(action: string, fn: ((details?: { seekTime?: number }) => void) | null) {
+      if (fn) handlers.set(action, fn);
+    },
+    setPositionState(next?: { duration?: number; position?: number }) { position = next; },
+  };
+  const audio = new FakeAudio();
+  const player = createMusicPlayer(tracks, audio, { mediaSession, createMetadata: init => init });
+  let current!: MusicState;
+  player.subscribe(value => { current = value; });
+  handlers.get('play')!();
+  await Promise.resolve();
+  assert.equal(current.playing, true);
+  assert.equal(mediaSession.playbackState, 'playing');
+  assert.deepEqual(mediaSession.metadata, {
+    title: tracks[0].name,
+    artist: tracks[0].artist,
+    artwork: [{ src: tracks[0].cover }],
+  });
+  audio.duration = 200;
+  audio.fire('durationchange');
+  handlers.get('seekto')!({ seekTime: 42 });
+  assert.equal(current.currentTime, 42);
+  assert.deepEqual(position, { duration: 200, playbackRate: 1, position: 42 });
+  handlers.get('nexttrack')!();
+  await Promise.resolve();
+  assert.equal(current.index, 1);
+  handlers.get('pause')!();
+  assert.equal(current.playing, false);
+  assert.equal(mediaSession.playbackState, 'paused');
+  handlers.get('previoustrack')!();
+  await Promise.resolve();
+  assert.equal(current.index, 0);
+});

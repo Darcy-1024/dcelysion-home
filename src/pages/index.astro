@@ -13,16 +13,39 @@ for (const link of home.socials) {
   const icon = (collection.icons as Record<string, { body: string; width?: number; height?: number }>)[key];
   if (icon) icons[link.icon] = { body: icon.body, width: icon.width ?? collection.width, height: icon.height ?? collection.height };
 }
+
+const siteOrigin = Astro.site ?? new URL('https://dcelysion.cn');
+const canonicalUrl = new URL('/', siteOrigin).href;
+const ogImageUrl = new URL('/assets/brand/social-preview.jpg', siteOrigin).href;
+const pageTitle = `${home.profile.name}の主页`;
+const pageDescription = `${home.profile.name} 的个人主页 · ${home.profile.bio}`;
 ---
 <!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content={`${home.profile.name} 的个人主页 · ${home.profile.bio}`} />
+    <meta name="description" content={pageDescription} />
     <meta name="theme-color" content="#171420" />
-    <link rel="icon" href="/favicon.png" type="image/png" />
-    <title>{home.profile.name}の主页</title>
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+    <link rel="preload" href="/assets/fonts/LXGWWenKai-Regular.woff2?v=1.530" as="font" type="font/woff2" crossorigin />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:site_name" content="DcElysion" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={pageDescription} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content={`${home.profile.name} 个人主页预览`} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={pageDescription} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <title>{pageTitle}</title>
   </head>
   <body>
     <Home client:load data={home} {icons} />
