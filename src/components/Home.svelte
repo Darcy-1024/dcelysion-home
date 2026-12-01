@@ -640,6 +640,7 @@
   </div>
 
   <div class="icp-footer" inert={activePanel !== null}>
+    <a class="icp-record" href="https://icp.gov.moe/?keyword=20260368" target="_blank" rel="noopener noreferrer">萌ICP备20260368号</a>
     <a class="icp-record" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">粤ICP备2026151958号-1</a>
     <a class="icp-record public-security-record" href="https://beian.mps.gov.cn/#/query/webSearch?code=44011302006031" rel="noopener noreferrer" target="_blank">
       <img src="/assets/public-security-beian.png" width="14" height="16" alt="" />粤公网安备44011302006031号
