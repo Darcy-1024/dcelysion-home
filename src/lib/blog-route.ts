@@ -26,6 +26,7 @@ interface Dependencies {
   digest: (bytes: Uint8Array<ArrayBuffer>) => Promise<string>;
   storage: () => Pick<Storage, 'getItem' | 'setItem'>;
   timeoutMs: number;
+  retryDelayMs: number;
 }
 const initialState = (): BlogRouteState => ({ version: BLOG_ROUTE_VERSION, mode: 'auto', source: 'cloudflare', automaticSource: 'cloudflare', status: 'ready', measured: false });
 const isSource = (value: unknown): value is BlogSource => value === 'cloudflare' || value === 'edgeone';
@@ -52,6 +53,7 @@ const defaults: Dependencies = {
   digest: async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte => byte.toString(16).padStart(2, '0')).join(''),
   storage: () => sessionStorage,
   timeoutMs: 2500,
+  retryDelayMs: 10000,
 };
 // Also bounds injected/failed transports that do not settle on abort.
 function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -101,6 +103,7 @@ export class BlogRouter {
   private state = initialState();
   private loaded = false;
   private attempted = false;
+  private retried = false;
   private listeners = new Set<(state: BlogRouteState) => void>();
   private generation = 0;
   private cancelRound: (() => void) | undefined;
@@ -180,6 +183,13 @@ export class BlogRouter {
     this.cancelRound = undefined;
     const [cf, eo] = results;
     const source = chooseBlogSource(cf, eo);
+    if (!cf && !eo && !this.retried) {
+      this.scheduled = setTimeout(() => {
+        this.scheduled = undefined;
+        this.retried = true;
+        void this.retest();
+      }, this.deps.retryDelayMs);
+    }
     this.state = { ...initialState(), source, automaticSource: source, measured: !!(cf || eo) }; this.save();
   }
 }

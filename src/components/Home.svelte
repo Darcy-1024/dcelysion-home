@@ -50,10 +50,8 @@
   let pageVisible = $state(true);
   let videoStarted = $state(false);
   let blogProbeSettled = false;
-  let wallpaperSettleTimer: ReturnType<typeof setTimeout> | undefined;
   let videoController: ReturnType<typeof attachVideo> | undefined;
   const wallpaperCandidate = new WallpaperCandidate();
-  let cancelWallpaperIdle = () => {};
   let cancelMusicIdle = () => {};
   let cancelBlogIdle = () => {};
   let unsubscribeMusic = () => {};
@@ -70,6 +68,7 @@
   let alive = false;
   let wallpaperVersion = 0;
   let weather = $state<Weather | null>(null);
+  let weatherSavedAt = $state<number>();
   let weatherBusy = $state(false);
   let weatherError = $state('');
   let selectedCity = $state('');
@@ -90,25 +89,6 @@
     });
   }
 
-  function scheduleWallpaper() {
-    cancelWallpaperIdle();
-    clearTimeout(wallpaperSettleTimer);
-    if (!alive || !backgroundAllowed() || (defaultWallpaperActive && !videoFailed && !reducedMotion && !videoPlaying)) return;
-    const triggerPrepare = () => {
-      cancelWallpaperIdle = afterLoadIdle(() => {
-        if (alive && backgroundAllowed() && (!defaultWallpaperActive || videoFailed || reducedMotion || videoPlaying)) {
-          wallpaperCandidate.prepare(wallpaperList, currentWallpaper);
-        }
-      });
-    };
-    // Let the 2K wallpaper video buffer smoothly before decoding a large random AVIF on CPU.
-    if (defaultWallpaperActive && videoPlaying && !reducedMotion) {
-      wallpaperSettleTimer = setTimeout(triggerPrepare, 2200);
-    } else {
-      triggerPrepare();
-    }
-  }
-
   function videoAction(node: HTMLVideoElement) {
     videoStarted = true;
     videoPlaying = false;
@@ -119,18 +99,13 @@
         videoPlaying = playing;
         if (playing) {
           videoReady = true;
-          scheduleWallpaper();
           scheduleBlogProbe();
-        } else {
-          clearTimeout(wallpaperSettleTimer);
-          cancelWallpaperIdle();
         }
       },
       () => {
         videoFailed = true;
         videoPlaying = false;
         videoReady = false;
-        scheduleWallpaper();
         scheduleBlogProbe();
       },
       () => alive && pageVisible && !saveData && !reducedMotion && defaultWallpaperActive,
@@ -228,7 +203,6 @@
     const version = ++wallpaperVersion;
     wallpaperBusy = true;
     wallpaperNotice = '';
-    cancelWallpaperIdle();
     try {
       await candidate.ready;
       if (!alive || version !== wallpaperVersion) return;
@@ -236,7 +210,6 @@
       currentWallpaper = candidate.url;
       defaultWallpaperActive = false;
       wallpaperCandidate.clear();
-      scheduleWallpaper();
       scheduleBlogProbe();
     } catch {
       if (alive && version === wallpaperVersion) wallpaperNotice = '这张壁纸暂时加载不了，再试一次吧';
@@ -254,7 +227,7 @@
     currentWallpaper = defaultWallpaper.poster;
     defaultWallpaperActive = true;
     videoFailed = false;
-    scheduleWallpaper();
+    wallpaperCandidate.clear();
   }
 
   async function loadWeather(city: string, force = false) {
@@ -266,6 +239,7 @@
     weatherError = '';
     const cached = readWeatherCache(city || undefined);
     weather = cached?.data ?? null;
+    weatherSavedAt = cached?.savedAt;
     if (!force && cached && Date.now() - cached.savedAt < CACHE_TTL) {
       weatherBusy = false;
       return;
@@ -275,6 +249,7 @@
       const result = await fetchWeather(city || undefined, weatherController.signal);
       if (!alive || version !== weatherVersion) return;
       weather = result;
+      weatherSavedAt = undefined;
       writeWeatherCache(city || undefined, result);
     } catch (error) {
       if (!alive || version !== weatherVersion) return;
@@ -355,7 +330,6 @@
       reducedMotion = motion.matches;
       if (!pageVisible) videoStarted = false;
       startTyping();
-      scheduleWallpaper();
       scheduleBlogProbe();
     };
     const setWallpapers = () => {
@@ -363,8 +337,6 @@
       wallpaperList = mobile.matches ? data.wallpapers.mobile : data.wallpapers.desktop;
       wallpaperVersion++;
       wallpaperCandidate.clear();
-      clearTimeout(wallpaperSettleTimer);
-      cancelWallpaperIdle();
       videoPlaying = false;
       videoReady = false;
       if (!pageVisible) videoStarted = false;
@@ -373,10 +345,7 @@
         currentWallpaper = mobile.matches ? data.defaultWallpaper.mobile.poster : data.defaultWallpaper.desktop.poster;
         previousWallpaper = '';
         videoFailed = false;
-      } else {
-        void changeWallpaper();
       }
-      scheduleWallpaper();
       scheduleBlogProbe();
     };
     motion.addEventListener('change', onMotion);
@@ -391,7 +360,6 @@
     const onConnection = () => {
       saveData = connection?.saveData === true;
       if (!pageVisible) videoStarted = false;
-      scheduleWallpaper();
       scheduleMusic();
       scheduleBlogProbe();
     };
@@ -410,12 +378,10 @@
         videoController?.resume();
         void loadWeather(selectedCity);
         greetingClock.resume();
-        scheduleWallpaper();
         scheduleMusic();
         scheduleBlogProbe();
       } else {
         videoController?.pause();
-        cancelWallpaperIdle();
         cancelMusicIdle();
         cancelBlogIdle();
       }
@@ -430,11 +396,9 @@
       greetingClock.stop();
       clearTimeout(typeTimer);
       clearTimeout(blogSettleTimer);
-      clearTimeout(wallpaperSettleTimer);
       clearTimeout(socialNoticeTimer);
       unsubscribeMusic();
       player?.suspendBackground();
-      cancelWallpaperIdle();
       cancelMusicIdle();
       cancelBlogIdle();
       wallpaperCandidate.clear();
@@ -454,11 +418,14 @@
     {#if defaultWallpaperActive}
       <picture>
         <source media="(max-width: 640px)" srcset={data.defaultWallpaper.mobile.poster} />
-        <img class="wallpaper-image" src={data.defaultWallpaper.desktop.poster} alt="" fetchpriority="high" />
+        <img class="wallpaper-image" src={data.defaultWallpaper.desktop.poster} alt="" fetchpriority="high"
+          in:fade={{ duration: reducedMotion || !previousWallpaper ? 0 : 650 }}
+          onintroend={() => { previousWallpaper = ''; }} />
       </picture>
     {:else}
       {#key currentWallpaper}
-        <img class="wallpaper-image" src={currentWallpaper} alt="" in:fade={{ duration: reducedMotion ? 0 : 650 }} />
+        <img class="wallpaper-image" src={currentWallpaper} alt="" in:fade|global={{ duration: reducedMotion ? 0 : 650 }}
+          onintroend={() => { previousWallpaper = ''; }} />
       {/key}
     {/if}
     {#if mounted && defaultWallpaperActive && !reducedMotion && !saveData && !videoFailed && (pageVisible || videoStarted)}
@@ -684,6 +651,7 @@
       {#if activePanel === 'weather'}
         <WeatherPanel
           {weather}
+          {weatherSavedAt}
           {weatherBusy}
           {weatherError}
           {selectedCity}

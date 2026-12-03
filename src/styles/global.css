@@ -66,6 +66,11 @@ a {
   outline: 2px solid #f5cafa;
 }
 
+::selection {
+  background: hsl(var(--accent-hue, 308) 72% 84% / 0.28);
+  color: #fff;
+}
+
 svg {
   display: block;
   flex-shrink: 0;
@@ -87,6 +92,10 @@ svg {
 .home {
   --accent: hsl(var(--accent-hue) 70% 85%);
   --accent-bright: hsl(var(--accent-hue) 86% 91%);
+  --accent-soft: hsl(var(--accent-hue) 72% 85% / 0.14);
+  --accent-soft-hover: hsl(var(--accent-hue) 74% 86% / 0.22);
+  --accent-border: hsl(var(--accent-hue) 74% 86% / 0.3);
+  --accent-glow: hsl(var(--accent-hue) 76% 78% / 0.28);
   min-height: 100svh;
   isolation: isolate;
 }
@@ -227,7 +236,7 @@ svg {
 .city-submit,
 .text-button,
 .notice button {
-  transition: background 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s;
+  transition: background 0.2s, border-color 0.2s, box-shadow 0.22s, color 0.2s, opacity 0.2s, transform 0.2s;
 }
 
 .weather-trigger:active,
@@ -260,6 +269,7 @@ svg {
 
 .avatar-orbit {
   position: relative;
+  isolation: isolate;
   width: 184px;
   height: 184px;
   padding: 12px;
@@ -268,6 +278,22 @@ svg {
   transition: transform 0.5s ease-in-out;
   cursor: pointer;
   border-radius: 50%;
+}
+
+.avatar-orbit::after {
+  content: '';
+  position: absolute;
+  inset: -18px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    hsl(var(--accent-hue) 76% 84% / 0.22) 0%,
+    hsl(var(--accent-hue) 68% 72% / 0.08) 46%,
+    transparent 72%
+  );
+  filter: blur(10px);
+  pointer-events: none;
 }
 
 .avatar-orbit:focus-visible,
@@ -463,12 +489,21 @@ h1 {
   border-radius: 28px;
   font-size: 13px;
   letter-spacing: 0.13em;
-  background: rgba(237, 209, 239, 0.14);
-  border-color: rgba(247, 221, 252, 0.18);
+  background: linear-gradient(
+    135deg,
+    hsl(var(--accent-hue) 74% 88% / 0.22),
+    hsl(var(--accent-hue) 66% 78% / 0.12)
+  );
+  border-color: var(--accent-border);
+  box-shadow:
+    0 8px 26px hsl(var(--accent-hue) 72% 72% / 0.22),
+    0 0 0 1px hsl(var(--accent-hue) 76% 88% / 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .blog-link svg {
   color: var(--accent-bright);
+  transition: transform 0.22s ease;
 }
 
 /* Bottom Bar & ICP Footer */
@@ -650,15 +685,18 @@ h1 {
   width: 368px;
   border-radius: 25px;
   padding: 25px;
-  background: rgba(27, 23, 37, 0.88);
+  background: rgba(27, 22, 36, 0.9);
+  border-color: hsl(var(--accent-hue) 48% 84% / 0.22);
   backdrop-filter: blur(28px);
   -webkit-backdrop-filter: blur(28px);
-  box-shadow: 0 18px 70px #0005;
+  box-shadow:
+    0 18px 70px #0006,
+    inset 0 1px 0 hsl(var(--accent-hue) 76% 92% / 0.12);
   max-height: calc(100dvh - 115px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #ffffff30 transparent;
+  scrollbar-color: hsl(var(--accent-hue) 68% 84% / 0.36) transparent;
 }
 
 .weather-panel {
@@ -741,11 +779,11 @@ h2 {
 .weather-location small {
   margin-left: auto;
   font-size: 11px;
-  color: var(--muted);
-  background: #ffffff0a;
-  border: 1px solid #ffffff14;
-  border-radius: 12px;
-  padding: 3px 8px;
+  color: var(--accent-bright);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  padding: 2px 9px;
 }
 
 .temperature-row {
@@ -799,11 +837,16 @@ h2 {
   align-items: center;
   flex-wrap: wrap;
   gap: 7px;
-  padding: 12px 10px;
-  background: #ffffff08;
-  border-radius: 10px;
+  padding: 12px 11px;
+  background: hsl(var(--accent-hue) 26% 18% / 0.42);
+  border: 1px solid hsl(var(--accent-hue) 44% 84% / 0.12);
+  border-radius: 12px;
   font-size: 12px;
   color: var(--muted);
+}
+
+.weather-details > div > svg {
+  color: var(--accent);
 }
 
 .weather-details strong {
@@ -867,6 +910,7 @@ h2 {
   border-radius: 10px;
   color: #251b2a;
   background: var(--accent);
+  box-shadow: 0 4px 16px hsl(var(--accent-hue) 72% 76% / 0.24);
   font-size: 12px;
   font-weight: 500;
 }
@@ -979,6 +1023,16 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.track-status:has(i.active) {
+  color: var(--accent-bright);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
 }
 
 .track-status i {
@@ -1086,8 +1140,8 @@ input[type='range']::-moz-range-thumb {
   border-radius: 50%;
   background: var(--accent-bright);
   color: #302036;
-  box-shadow: 0 4px 20px #eac2e51a;
-  transition: transform 0.2s;
+  box-shadow: 0 6px 22px hsl(var(--accent-hue) 76% 78% / 0.32);
+  transition: transform 0.2s, box-shadow 0.2s;
 }
 
 .play-button:active {
@@ -1106,8 +1160,9 @@ input[type='range']::-moz-range-thumb {
 }
 
 .active-control {
-  color: var(--accent);
-  background: #ffffff0c;
+  color: var(--accent-bright);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 
 .volume-control {
@@ -1153,19 +1208,43 @@ input[type='range']::-moz-range-thumb {
 }
 
 .playlist-track {
+  position: relative;
   background: transparent;
-  padding: 10px 8px;
-  border-radius: 10px;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
   width: 100%;
   display: flex;
   align-items: center;
   text-align: left;
-  gap: 13px;
+  gap: 12px;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
 .playlist-track.selected {
-  background: #f4cff612;
+  background: var(--accent-soft);
+  border-color: hsl(var(--accent-hue) 72% 85% / 0.24);
+  color: var(--accent-bright);
+}
+
+.playlist-track.selected::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--accent-bright);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+
+.playlist-track.selected .track-number {
   color: var(--accent);
+}
+
+.playlist-track.selected strong {
+  font-weight: 500;
 }
 
 .track-number {
@@ -1226,9 +1305,21 @@ input[type='range']::-moz-range-thumb {
   }
 
   .blog-link:hover {
-    background: rgba(238, 206, 245, 0.26);
-    border-color: rgba(247, 221, 252, 0.3);
+    background: linear-gradient(
+      135deg,
+      hsl(var(--accent-hue) 78% 90% / 0.32),
+      hsl(var(--accent-hue) 70% 80% / 0.18)
+    );
+    border-color: hsl(var(--accent-hue) 82% 90% / 0.48);
+    box-shadow:
+      0 10px 32px hsl(var(--accent-hue) 76% 76% / 0.34),
+      0 0 0 1px hsl(var(--accent-hue) 80% 90% / 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
     transform: translateY(-2px);
+  }
+
+  .blog-link:hover svg {
+    transform: translateX(4px);
   }
 
   .avatar-orbit:hover {
@@ -1249,10 +1340,12 @@ input[type='range']::-moz-range-thumb {
 
   .play-button:hover:not(:disabled) {
     transform: scale(1.05);
+    box-shadow: 0 8px 28px hsl(var(--accent-hue) 80% 80% / 0.42);
   }
 
   .city-submit:hover:not(:disabled) {
     background: var(--accent-bright);
+    box-shadow: 0 6px 20px hsl(var(--accent-hue) 76% 80% / 0.34);
   }
 
   .text-button:hover:not(:disabled),
@@ -1260,8 +1353,12 @@ input[type='range']::-moz-range-thumb {
     opacity: 0.85;
   }
 
-  .playlist-track:hover:not(:disabled) {
+  .playlist-track:hover:not(:disabled):not(.selected) {
     background: #ffffff0a;
+  }
+
+  .playlist-track.selected:hover:not(:disabled) {
+    background: var(--accent-soft-hover);
   }
 
   input[type='range']:not(:disabled):hover::-webkit-slider-thumb {
@@ -1408,6 +1505,7 @@ input[type='range']::-moz-range-thumb {
   }
   .avatar-wave,
   .avatar-orbit::before,
+  .avatar-orbit::after,
   .orbit-dot,
   .identity-divider {
     display: none;
@@ -1517,6 +1615,7 @@ input[type='range']::-moz-range-thumb {
   }
   .avatar-wave,
   .avatar-orbit::before,
+  .avatar-orbit::after,
   .orbit-dot {
     display: none;
   }

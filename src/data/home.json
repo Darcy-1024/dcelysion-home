@@ -4,6 +4,17 @@
     "bio": "唯有那份炫目，未曾忘却",
     "avatar": "/assets/blog/profile/asuka.webp"
   },
+  "logo": "/assets/brand/dcelysion-portal-v3-dark.webp",
+  "defaultWallpaper": {
+    "desktop": {
+      "video": "https://wallpapers.dcelysion.cn/desktop/elysia-gate-2560x1344.mp4",
+      "poster": "/assets/wallpapers/elysia-desktop.webp"
+    },
+    "mobile": {
+      "video": "https://wallpapers.dcelysion.cn/mobile/elysia-gate-952x1344.mp4",
+      "poster": "/assets/wallpapers/elysia-mobile.webp"
+    }
+  },
   "socials": [
     {
       "name": "QQ",
@@ -28,11 +39,6 @@
     }
   ],
   "blogUrl": "https://blog.dcelysion.cn/",
-  "logo": "/assets/brand/dcelysion-portal-v3-dark.webp",
-  "defaultWallpaper": {
-    "desktop": { "video": "https://wallpapers.dcelysion.cn/desktop/elysia-gate-2560x1344.mp4", "poster": "/assets/wallpapers/elysia-desktop.webp" },
-    "mobile": { "video": "https://wallpapers.dcelysion.cn/mobile/elysia-gate-952x1344.mp4", "poster": "/assets/wallpapers/elysia-mobile.webp" }
-  },
   "wallpapers": {
     "desktop": [
       "/assets/blog/DesktopWallpaper/d8.avif",
@@ -66,7 +72,18 @@
       "/assets/blog/DesktopWallpaper/d36.avif",
       "/assets/blog/DesktopWallpaper/d37.avif",
       "/assets/blog/DesktopWallpaper/d38.avif",
-      "/assets/blog/DesktopWallpaper/d39.avif"
+      "/assets/blog/DesktopWallpaper/d39.avif",
+      "/assets/blog/DesktopWallpaper/d40.avif",
+      "/assets/blog/DesktopWallpaper/d41.avif",
+      "/assets/blog/DesktopWallpaper/d42.avif",
+      "/assets/blog/DesktopWallpaper/d43.avif",
+      "/assets/blog/DesktopWallpaper/d44.avif",
+      "/assets/blog/DesktopWallpaper/d45.avif",
+      "/assets/blog/DesktopWallpaper/d46.avif",
+      "/assets/blog/DesktopWallpaper/d47.avif",
+      "/assets/blog/DesktopWallpaper/d48.avif",
+      "/assets/blog/DesktopWallpaper/d49.avif",
+      "/assets/blog/DesktopWallpaper/d50.avif"
     ],
     "mobile": [
       "/assets/blog/MobileWallpaper/m7.avif",
@@ -92,7 +109,16 @@
       "/assets/blog/MobileWallpaper/m27.avif",
       "/assets/blog/MobileWallpaper/m29.avif",
       "/assets/blog/MobileWallpaper/m30.avif",
-      "/assets/blog/MobileWallpaper/m31.avif"
+      "/assets/blog/MobileWallpaper/m31.avif",
+      "/assets/blog/MobileWallpaper/m32.avif",
+      "/assets/blog/MobileWallpaper/m33.avif",
+      "/assets/blog/MobileWallpaper/m34.avif",
+      "/assets/blog/MobileWallpaper/m35.avif",
+      "/assets/blog/MobileWallpaper/m36.avif",
+      "/assets/blog/MobileWallpaper/m37.avif",
+      "/assets/blog/MobileWallpaper/m38.avif",
+      "/assets/blog/MobileWallpaper/m39.avif",
+      "/assets/blog/MobileWallpaper/m40.avif"
     ]
   },
   "tracks": [

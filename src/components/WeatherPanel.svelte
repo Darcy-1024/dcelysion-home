@@ -4,6 +4,7 @@
 
   let {
     weather,
+    weatherSavedAt,
     weatherBusy,
     weatherError,
     selectedCity,
@@ -11,6 +12,7 @@
     onLoadWeather,
   }: {
     weather: Weather | null;
+    weatherSavedAt: number | undefined;
     weatherBusy: boolean;
     weatherError: string;
     selectedCity: string;
@@ -57,7 +59,7 @@
         <strong>{formatWindPower(weather.windPower)}</strong>
       </div>
     </div>
-    <p class="updated-at">{formatUpdatedAt(weather.updatedAt)}</p>
+    <p class="updated-at">{formatUpdatedAt(weather.updatedAt, weatherSavedAt)}</p>
   {:else}
     <div class="weather-empty">
       <Icon name="weather-sun" size={44} />

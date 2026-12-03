@@ -139,8 +139,9 @@ test('maps common weather descriptions to linear icon names and formats wind/tim
   assert.equal(formatWindPower('3'), '3级');
   assert.equal(formatWindPower('1级'), '1级');
   assert.equal(formatWindPower('微风'), '微风');
-  assert.equal(formatUpdatedAt('2026-11-17 22:35:00'), '22:35 更新');
-  assert.equal(formatUpdatedAt('2026-11-17 9:05:00'), '09:05 更新');
+  const today = new Date(2026, 10, 17, 23);
+  assert.equal(formatUpdatedAt('2026-11-17 9:05:00', undefined, today), '09:05 更新');
+  assert.equal(formatUpdatedAt('2026-11-16 22:35:00', undefined, today), '11-16 22:35 更新');
   assert.equal(formatUpdatedAt('7 分钟前发布'), '7 分钟前发布');
   assert.equal(formatUpdatedAt('本地夹具'), '更新于 本地夹具');
 });

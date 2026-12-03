@@ -50,13 +50,15 @@ test('single success survives peer failure or timeout, including nonsettling tra
     }
   }
 });
-test('both failures fall back without retry; enabled mount runs exactly once', async () => {
+test('both failures stay on Cloudflare and retry only once after cooldown', async () => {
   let calls = 0;
-  const { router } = fixture(async () => { calls++; throw new Error('offline'); });
-  const unmount = router.mount(() => {}); await wait(10);
+  const { router } = fixture(async () => { calls++; throw new Error('offline'); }, { retryDelayMs: 1 });
+  const unmount = router.mount(() => {}, { autoProbe: false }); await router.probeOnce();
   assert.equal(router.snapshot.source, 'cloudflare'); assert.equal(router.snapshot.measured, false);
+  assert.equal(calls, 2);
+  await wait(10);
   unmount(); const unmountAgain = router.mount(() => {}); await wait(10);
-  assert.equal(calls, 2); unmountAgain();
+  assert.equal(calls, 4); unmountAgain();
 });
 test('wrong status/MIME/hash/size/length/compression and never-ending body are rejected', async () => {
   const bad = [

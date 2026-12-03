@@ -32,7 +32,10 @@ export function loadWallpaper(url: string): { image: HTMLImageElement; ready: Pr
     };
     const timeout = setTimeout(() => finish(new Error('timeout')), 10000);
     cancel = () => finish(new Error('cancelled'));
-    image.onload = () => { void image.decode().then(() => finish(), () => finish(new Error('decode'))); };
+    image.onload = () => {
+      if (image.decode) void image.decode().then(() => finish(), () => finish(new Error('decode')));
+      else finish();
+    };
     image.onerror = () => finish(new Error('load'));
     image.src = url;
   });

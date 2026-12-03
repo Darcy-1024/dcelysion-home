@@ -393,7 +393,7 @@ export function createMusicPlayer(
       if (firstAttempted || userRequested || loadedIndex >= 0 || !playlist.length || !canPreload()) return;
       firstAttempted = true;
       loadedIndex = 0;
-      audio.preload = 'auto';
+      audio.preload = 'metadata';
       ensureCover(0);
       try { audio.src = playlist[0].url; audio.load(); }
       catch { backgroundFailed = true; }

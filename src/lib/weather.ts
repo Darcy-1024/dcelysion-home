@@ -129,9 +129,16 @@ export function formatWindPower(power: string): string {
   return /^\d+(?:\s*[-~～]\s*\d+)?$/.test(trimmed) ? `${trimmed.replace(/\s+/g, '')}级` : trimmed;
 }
 
-export function formatUpdatedAt(updatedAt: string): string {
+export function formatUpdatedAt(updatedAt: string, savedAt?: number, now = new Date()): string {
   const trimmed = updatedAt.trim();
-  const match = trimmed.match(/(?:^\d{4}-\d{2}-\d{2}[T\s]+|^)(\d{1,2}:\d{2})(?::\d{2})?$/);
-  if (match) return `${match[1].padStart(5, '0')} 更新`;
+  const match = trimmed.match(/^(?:(\d{4}-\d{2}-\d{2})[T\s]+)?(\d{1,2}:\d{2})(?::\d{2})?$/);
+  const date = match?.[1];
+  const saved = savedAt === undefined ? undefined : new Date(savedAt);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const day = date
+    ? (new Date(`${date}T00:00:00`).toDateString() !== now.toDateString() ? date.slice(5) : '')
+    : (saved && saved.toDateString() !== now.toDateString() ? `${pad(saved.getMonth() + 1)}-${pad(saved.getDate())}` : '');
+  if (match) return `${day ? `${day} ` : ''}${match[2].padStart(5, '0')} 更新`;
+  if (day && saved) return `${day} ${pad(saved.getHours())}:${pad(saved.getMinutes())} 更新`;
   return /更新|发布/.test(trimmed) ? trimmed : `更新于 ${trimmed}`;
 }

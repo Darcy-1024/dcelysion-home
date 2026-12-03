@@ -3,9 +3,9 @@
   "characters": 22541,
   "chunks": [
     {
-      "file": "common-8df330b8cf09.woff2",
-      "characters": 513,
-      "bytes": 114660
+      "file": "common-24c1c435f7b3.woff2",
+      "characters": 523,
+      "bytes": 118316
     },
     {
       "file": "000-0a3aff218454.woff2",
@@ -28,204 +28,204 @@
       "bytes": 173928
     },
     {
-      "file": "004-de772e832844.woff2",
+      "file": "004-fddef39cbd3f.woff2",
       "characters": 512,
-      "bytes": 197860
+      "bytes": 197792
     },
     {
-      "file": "005-8206b5b7b487.woff2",
+      "file": "005-46cf2f6cc6c3.woff2",
       "characters": 512,
-      "bytes": 139004
+      "bytes": 139292
     },
     {
-      "file": "006-4a293c7d06a6.woff2",
+      "file": "006-dc0f09f0c34f.woff2",
       "characters": 512,
-      "bytes": 195148
+      "bytes": 195100
     },
     {
-      "file": "007-500edbde0821.woff2",
+      "file": "007-c53e2b73706b.woff2",
       "characters": 512,
-      "bytes": 184904
+      "bytes": 184708
     },
     {
-      "file": "008-dacf2aa21c38.woff2",
+      "file": "008-be0f36d9e2b5.woff2",
       "characters": 512,
-      "bytes": 211032
+      "bytes": 212028
     },
     {
-      "file": "009-ab77735d4da1.woff2",
+      "file": "009-92e406c2eb60.woff2",
       "characters": 512,
-      "bytes": 175280
+      "bytes": 174636
     },
     {
-      "file": "010-eecb47ffa46b.woff2",
+      "file": "010-489dd36a5986.woff2",
       "characters": 512,
-      "bytes": 201828
+      "bytes": 202456
     },
     {
-      "file": "011-07249e6ec430.woff2",
+      "file": "011-1b51b94a7421.woff2",
       "characters": 512,
-      "bytes": 204452
+      "bytes": 204664
     },
     {
-      "file": "012-b9c3cdff87ee.woff2",
+      "file": "012-0c8b25c34002.woff2",
       "characters": 512,
-      "bytes": 223480
+      "bytes": 222780
     },
     {
-      "file": "013-6f378ca37cdf.woff2",
+      "file": "013-232a32249e24.woff2",
       "characters": 512,
-      "bytes": 246872
+      "bytes": 246868
     },
     {
-      "file": "014-4689ddab5ba9.woff2",
+      "file": "014-2ad7d723194b.woff2",
       "characters": 512,
-      "bytes": 184248
+      "bytes": 184252
     },
     {
-      "file": "015-6326491597db.woff2",
+      "file": "015-02388f62b993.woff2",
       "characters": 512,
-      "bytes": 193240
+      "bytes": 192652
     },
     {
-      "file": "016-563083e9b795.woff2",
+      "file": "016-f16033d137eb.woff2",
       "characters": 512,
-      "bytes": 258824
+      "bytes": 258612
     },
     {
-      "file": "017-9602abfd117e.woff2",
+      "file": "017-4685f0786446.woff2",
       "characters": 512,
-      "bytes": 203544
+      "bytes": 205000
     },
     {
-      "file": "018-b5c1239ca872.woff2",
+      "file": "018-7435b56bdf7a.woff2",
       "characters": 512,
-      "bytes": 243376
+      "bytes": 243504
     },
     {
-      "file": "019-2f87da00e8da.woff2",
+      "file": "019-9eaaee5ccba9.woff2",
       "characters": 512,
-      "bytes": 264788
+      "bytes": 265352
     },
     {
-      "file": "020-05fb8edcc79f.woff2",
+      "file": "020-183ba8911775.woff2",
       "characters": 512,
-      "bytes": 252048
+      "bytes": 250636
     },
     {
-      "file": "021-fb4d7309c447.woff2",
+      "file": "021-5ce2ee0f28b9.woff2",
       "characters": 512,
-      "bytes": 204360
+      "bytes": 205064
     },
     {
-      "file": "022-42944d84194a.woff2",
+      "file": "022-7ba7bd81772c.woff2",
       "characters": 512,
-      "bytes": 215804
+      "bytes": 217144
     },
     {
-      "file": "023-8a0afac9642d.woff2",
+      "file": "023-e0604448e782.woff2",
       "characters": 512,
-      "bytes": 212156
+      "bytes": 212692
     },
     {
-      "file": "024-b543216d8d82.woff2",
+      "file": "024-598e35433518.woff2",
       "characters": 512,
-      "bytes": 231276
+      "bytes": 230872
     },
     {
-      "file": "025-b7520e797fe7.woff2",
+      "file": "025-fe775ccd563b.woff2",
       "characters": 512,
-      "bytes": 274276
+      "bytes": 276380
     },
     {
-      "file": "026-787b0424d751.woff2",
+      "file": "026-c851a143254d.woff2",
       "characters": 512,
-      "bytes": 266904
+      "bytes": 266700
     },
     {
-      "file": "027-d5da1dce4071.woff2",
+      "file": "027-e6c6328a5790.woff2",
       "characters": 512,
-      "bytes": 220480
+      "bytes": 220044
     },
     {
-      "file": "028-d70781f73013.woff2",
+      "file": "028-175402e22e7d.woff2",
       "characters": 512,
-      "bytes": 182728
+      "bytes": 181736
     },
     {
-      "file": "029-5b5f27f6ef7d.woff2",
+      "file": "029-519ce6c711ec.woff2",
       "characters": 512,
-      "bytes": 203392
+      "bytes": 204368
     },
     {
-      "file": "030-f32eeacb404a.woff2",
+      "file": "030-43a42a0452f6.woff2",
       "characters": 512,
-      "bytes": 246492
+      "bytes": 248248
     },
     {
-      "file": "031-8db26d444c09.woff2",
+      "file": "031-30b10d46295e.woff2",
       "characters": 512,
-      "bytes": 269736
+      "bytes": 270544
     },
     {
-      "file": "032-75a18a0fa98a.woff2",
+      "file": "032-6fefd1488828.woff2",
       "characters": 512,
-      "bytes": 219052
+      "bytes": 216612
     },
     {
-      "file": "033-faf1d3c8ef96.woff2",
+      "file": "033-c60f5c7df8cb.woff2",
       "characters": 512,
-      "bytes": 226356
+      "bytes": 227740
     },
     {
-      "file": "034-9be2724747f5.woff2",
+      "file": "034-3185db2613e4.woff2",
       "characters": 512,
-      "bytes": 221376
+      "bytes": 222056
     },
     {
-      "file": "035-2e2377534783.woff2",
+      "file": "035-2012f0d7f92d.woff2",
       "characters": 512,
-      "bytes": 215824
+      "bytes": 217888
     },
     {
-      "file": "036-86279f2269f4.woff2",
+      "file": "036-e74b091bb095.woff2",
       "characters": 512,
-      "bytes": 244880
+      "bytes": 248056
     },
     {
-      "file": "037-f15a9de0073d.woff2",
+      "file": "037-9489eeb1024f.woff2",
       "characters": 512,
-      "bytes": 248992
+      "bytes": 247824
     },
     {
-      "file": "038-203a46116cc7.woff2",
+      "file": "038-9ab1867038a6.woff2",
       "characters": 512,
-      "bytes": 210220
+      "bytes": 209764
     },
     {
-      "file": "039-bf7c502a0485.woff2",
+      "file": "039-188928b9ea9f.woff2",
       "characters": 512,
-      "bytes": 255116
+      "bytes": 256140
     },
     {
-      "file": "040-eb9b1805d25b.woff2",
+      "file": "040-c73365130bdf.woff2",
       "characters": 512,
-      "bytes": 288424
+      "bytes": 288248
     },
     {
-      "file": "041-7978f4d8cfbb.woff2",
+      "file": "041-079cd183347e.woff2",
       "characters": 512,
-      "bytes": 304824
+      "bytes": 305672
     },
     {
-      "file": "042-35006a143123.woff2",
+      "file": "042-faf4f8317a47.woff2",
       "characters": 512,
-      "bytes": 307576
+      "bytes": 307588
     },
     {
-      "file": "043-df3a82e3c436.woff2",
-      "characters": 12,
-      "bytes": 9512
+      "file": "043-9ad490f7d1ef.woff2",
+      "characters": 2,
+      "bytes": 2048
     }
   ]
 }

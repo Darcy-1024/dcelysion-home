@@ -84,7 +84,7 @@ test('first preload prepares audio and cover once without playback; play reuses 
   audio.fire('waiting');
   assert.equal(audio.loads, 1);
   assert.equal(audio.plays, 0);
-  assert.equal(audio.preload, 'auto');
+  assert.equal(audio.preload, 'metadata');
   assert.deepEqual(covers, [tracks[0].cover]);
   assert.equal(state().playing, false);
   assert.equal(state().loading, false);

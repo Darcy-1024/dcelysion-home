@@ -156,6 +156,8 @@ try {
   }
   await production.evaluate(() => document.fonts.ready);
   const fonts = await Promise.all(fontResponses);
+  const fontBytes = fonts.reduce((sum, font) => sum + font.bytes, 0);
+  assert.ok(fontBytes <= 160 * 1024, `initial fonts exceed 160 KiB: ${fontBytes} bytes`);
   assert.ok(fonts.every(font => font.status === 200 && font.bytes > 0), 'all requested fonts should load successfully');
   assert.ok(!fonts.some(font => font.url.endsWith('/MiSansVF.woff2')));
   assert.ok(fonts.some(font => /common[^/]*\.woff2/.test(font.url)), 'production should load the common MiSans subset');
@@ -203,7 +205,7 @@ try {
   evidence.push('正式 dist 完成 hydration：入口可见、控件隐藏，自动发起两个被拦截探针并选择 EO，无真实生产请求、无夹具引用');
   evidence.push('正式 dist 缺少 Intl.Segmenter：bio 完整，天气初始化与城市选择继续工作，动态切换动效后打字仍能显示全文');
   await page.screenshot({ path: resolve(output, 'fixture.png'), fullPage: true });
-  await writeFile(resolve(output, 'browser-result.json'), JSON.stringify({ localFixture: true, liveProductionProbe: false, evidence, cfRequests, eoRequests, productionProbes, fonts, fontBytes: fonts.reduce((sum, font) => sum + font.bytes, 0), onDemandFonts, errors }, null, 2));
+  await writeFile(resolve(output, 'browser-result.json'), JSON.stringify({ localFixture: true, liveProductionProbe: false, evidence, cfRequests, eoRequests, productionProbes, fonts, fontBytes, onDemandFonts, errors }, null, 2));
   console.log(JSON.stringify({ passed: evidence, output }, null, 2));
 } finally {
   await browser?.close();

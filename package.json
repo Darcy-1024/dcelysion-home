@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "astro dev --host 127.0.0.1",
     "build": "astro build",
-    "deploy": "pnpm build && wrangler deploy",
+    "verify": "pnpm check && pnpm test && pnpm build && tsx scripts/verify-assets.ts",
+    "deploy": "pnpm verify && wrangler deploy",
     "preview": "astro preview --host 127.0.0.1",
     "check": "astro check",
     "test": "node --import tsx --test src/lib/*.test.ts",
