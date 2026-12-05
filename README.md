@@ -8,7 +8,7 @@
 
 通往博客与日常足迹的门户——路过时，也可以换张风景、听一首歌。
 
-[访问主页](https://dcelysion.cn/) · [阅读博客](https://blog.dcelysion.cn/) · [开发与维护](docs/development.md) · **简体中文** / [English](README.en.md)
+[访问主页](https://dcelysion.cn/) · [阅读博客](https://blog.dcelysion.cn/) · [开发与维护](docs/development.md) · [贡献指南](CONTRIBUTING.md) · **简体中文** / [English](README.en.md)
 
 ![Astro](https://img.shields.io/badge/Astro-静态站点-BC52EE?logo=astro&logoColor=white)
 ![Svelte](https://img.shields.io/badge/Svelte-交互组件-FF3E00?logo=svelte&logoColor=white)
