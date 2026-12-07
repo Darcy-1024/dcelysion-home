@@ -43,6 +43,7 @@
   let defaultWallpaperActive = $state(true);
   let mobileWallpaper = $state(false);
   let mounted = $state(false);
+  let videoStageReady = $state(false);
   let videoFailed = $state(false);
   let videoPlaying = $state(false);
   let videoReady = $state(false);
@@ -296,6 +297,14 @@
       blogRoute = state;
     }, { autoProbe: false });
     mounted = true;
+    let videoLoadFrame = 0;
+    const enableVideoStage = () => {
+      videoLoadFrame = requestAnimationFrame(() => {
+        if (alive) videoStageReady = true;
+      });
+    };
+    if (document.readyState === 'complete') enableVideoStage();
+    else window.addEventListener('load', enableVideoStage, { once: true });
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const mobile = window.matchMedia('(max-width: 640px)');
     reducedMotion = motion.matches;
@@ -397,6 +406,8 @@
       clearTimeout(typeTimer);
       clearTimeout(blogSettleTimer);
       clearTimeout(socialNoticeTimer);
+      cancelAnimationFrame(videoLoadFrame);
+      window.removeEventListener('load', enableVideoStage);
       unsubscribeMusic();
       player?.suspendBackground();
       cancelMusicIdle();
@@ -428,7 +439,7 @@
           onintroend={() => { previousWallpaper = ''; }} />
       {/key}
     {/if}
-    {#if mounted && defaultWallpaperActive && !reducedMotion && !saveData && !videoFailed && (pageVisible || videoStarted)}
+    {#if mounted && videoStageReady && defaultWallpaperActive && !reducedMotion && !saveData && !videoFailed && (pageVisible || videoStarted)}
       {#key defaultWallpaper.video}
         <video
           use:videoAction

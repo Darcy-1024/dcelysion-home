@@ -1,6 +1,7 @@
 ---
 import Home from '../components/Home.svelte';
 import home from '../data/home.json';
+import misansManifest from '../../public/assets/fonts/misans/manifest.json';
 import brands from '@iconify-json/fa7-brands/icons.json';
 import solid from '@iconify-json/fa7-solid/icons.json';
 import type { IconData } from '../lib/home';
@@ -19,6 +20,7 @@ const canonicalUrl = new URL('/', siteOrigin).href;
 const ogImageUrl = new URL('/assets/brand/social-preview.jpg', siteOrigin).href;
 const pageTitle = `${home.profile.name}の主页`;
 const pageDescription = `${home.profile.name} 的个人主页 · ${home.profile.bio}`;
+const misansCommonFile = misansManifest.chunks.find((chunk) => chunk.file.startsWith('common-'))?.file;
 ---
 <!doctype html>
 <html lang="zh-CN">
@@ -30,7 +32,9 @@ const pageDescription = `${home.profile.name} 的个人主页 · ${home.profile.
     <link rel="canonical" href={canonicalUrl} />
     <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+    <link rel="preconnect" href="https://wallpapers.dcelysion.cn" crossorigin />
     <link rel="preload" href="/assets/fonts/LXGWWenKai-Regular.woff2?v=1.530" as="font" type="font/woff2" crossorigin />
+    {misansCommonFile && <link rel="preload" href={`/assets/fonts/misans/${misansCommonFile}`} as="font" type="font/woff2" crossorigin />}
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="zh_CN" />
     <meta property="og:site_name" content="DcElysion" />
