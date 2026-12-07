@@ -168,6 +168,13 @@ async function main() {
   const faviconSrc = string(favicons[faviconIndex].src, faviconLabel);
   if (!faviconSrc.startsWith('/') || path.extname(faviconSrc).toLowerCase() !== '.png') throw new Error(`Expected a local public PNG at ${faviconLabel}`);
   planCopy(await sourceFile(source, `public/${faviconSrc.slice(1)}`, faviconLabel), 'public/favicon.png');
+  const appleIconIndex = favicons.findIndex((item) => item.sizes === '180x180');
+  if (appleIconIndex !== -1) {
+    const appleIconLabel = `site.favicon[${appleIconIndex}].src`;
+    const appleIconSrc = string(favicons[appleIconIndex].src, appleIconLabel);
+    if (!appleIconSrc.startsWith('/') || path.extname(appleIconSrc).toLowerCase() !== '.png') throw new Error(`Expected a local public PNG at ${appleIconLabel}`);
+    planCopy(await sourceFile(source, `public/${appleIconSrc.slice(1)}`, appleIconLabel), 'public/apple-touch-icon.png');
+  }
   const targets = new Map<string, string>();
   for (const copy of copies) {
     const previous = targets.get(copy.destination);

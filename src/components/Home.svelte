@@ -460,7 +460,7 @@
   <div class="home-surface" inert={activePanel !== null}>
     <header class="topbar">
       <a class="wordmark" href={blogUrl} target="_blank" rel="noopener noreferrer" aria-label="DcElysion 博客（新标签页）">
-        <img src={data.logo} alt="DcElysion" width="192" height="64" fetchpriority="high" />
+        <img src={data.logo} alt="DcElysion" width="192" height="55" fetchpriority="high" />
       </a>
       <button
         class="weather-trigger glass"
