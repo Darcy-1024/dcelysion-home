@@ -1609,6 +1609,7 @@ input[type='range']::-moz-range-thumb {
     display: none;
   }
   .wallpaper {
+    height: 100lvh;
     overflow: hidden;
   }
   .wallpaper-image {
@@ -1748,9 +1749,11 @@ input[type='range']::-moz-range-thumb {
     border-color: rgba(255, 255, 255, 0.18);
   }
   .icp-footer {
-    /* Push ICP records below iOS Safari's floating bottom toolbar on initial load so they only appear when scrolling down. */
-    margin-top: calc(max(0px, 100lvh - 100svh) + max(24px, env(safe-area-inset-bottom)));
-    padding: 24px 20px max(24px, env(safe-area-inset-bottom));
+    /* Keep ICP records hidden at rest (prevents peeking under iOS Safari's floating bar) and fade in as the user scrolls down. */
+    margin-top: 12px;
+    padding: 20px 20px max(34px, calc(env(safe-area-inset-bottom) + 12px));
+    opacity: clamp(0, calc((var(--scroll-progress, 0) - 0.08) * 3.5), 1);
+    transition: opacity 0.12s linear;
   }
   .wallpaper-trigger > span:nth-child(2),
   .wallpaper-restore > span,
