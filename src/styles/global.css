@@ -166,12 +166,27 @@ svg {
 .wordmark {
   display: inline-flex;
   align-items: center;
+  border-radius: 10px;
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
 .wordmark img {
+  display: block;
   width: 192px;
   height: auto;
+  transform: translateY(1px);
   filter: drop-shadow(0 2px 8px rgba(10, 6, 20, 0.62));
+  transition: filter 0.22s ease;
+}
+
+.wordmark.is-custom-wallpaper img {
+  filter:
+    drop-shadow(0 1px 1.5px rgba(24, 14, 38, 0.48))
+    drop-shadow(0 2px 6px rgba(20, 12, 34, 0.28));
+}
+
+.wordmark:active {
+  transform: scale(0.97);
 }
 
 .weather-trigger {
@@ -1289,6 +1304,25 @@ input[type='range']::-moz-range-thumb {
 
 /* Hover States (Pointer Devices Only — Prevents Sticky Hover on Touch) */
 @media (hover: hover) and (pointer: fine) {
+  .wordmark:hover {
+    transform: translateY(-1px);
+  }
+
+  .wordmark:hover img {
+    filter:
+      brightness(1.06)
+      drop-shadow(0 2px 8px rgba(18, 10, 32, 0.52))
+      drop-shadow(0 0 12px var(--accent-glow));
+  }
+
+  .wordmark.is-custom-wallpaper:hover img {
+    filter:
+      brightness(1.06)
+      drop-shadow(0 1px 1.5px rgba(24, 14, 38, 0.52))
+      drop-shadow(0 2px 6px rgba(20, 12, 34, 0.3))
+      drop-shadow(0 0 12px var(--accent-glow));
+  }
+
   .weather-trigger:hover,
   .social-link:hover,
   .wallpaper-trigger:hover:not(:disabled),
@@ -1538,24 +1572,27 @@ input[type='range']::-moz-range-thumb {
 
 @media (max-width: 640px) {
   .home-surface {
-    padding: max(22px, env(safe-area-inset-top)) 20px max(22px, env(safe-area-inset-bottom));
+    padding: max(20px, env(safe-area-inset-top)) 20px max(22px, env(safe-area-inset-bottom));
   }
   .topbar {
+    position: sticky;
+    top: max(20px, env(safe-area-inset-top));
+    z-index: 10;
     gap: 10px;
   }
   .wordmark {
     flex-shrink: 0;
   }
   .wordmark img {
-    width: 140px;
+    width: 136px;
     height: auto;
   }
   .weather-trigger {
-    gap: 7px;
-    min-height: 46px;
+    gap: 8px;
+    min-height: 44px;
     font-size: 11px;
-    padding: 6px 12px;
-    max-width: 196px;
+    padding: 6px 13px;
+    max-width: 192px;
     min-width: 0;
   }
   .weather-trigger-summary {
@@ -1571,11 +1608,25 @@ input[type='range']::-moz-range-thumb {
   .weather-trigger .trigger-chevron {
     display: none;
   }
+  .wallpaper {
+    overflow: hidden;
+  }
+  .wallpaper-image {
+    transform-origin: center top;
+    transform: translate3d(0, calc(var(--scroll-progress, 0) * -5.5%), 0)
+      scale(calc(1.08 - var(--scroll-progress, 0) * 0.01));
+    will-change: transform;
+  }
   .wallpaper-shade::after {
     content: '';
     position: absolute;
-    inset: 40% 0 0;
-    background: linear-gradient(180deg, transparent, rgba(12, 10, 21, 0.48));
+    inset: 38% 0 0;
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(12, 10, 21, 0.22) 45%,
+      rgba(12, 10, 21, 0.62) 100%
+    );
   }
   .identity {
     width: 100%;
@@ -1583,12 +1634,12 @@ input[type='range']::-moz-range-thumb {
     align-items: flex-start;
     justify-content: flex-end;
     text-align: left;
-    padding: 48px 0 32px;
+    padding: 40px 0 24px;
   }
   .identity-heading {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 15px;
     width: 100%;
   }
   .identity-name {
@@ -1636,10 +1687,10 @@ input[type='range']::-moz-range-thumb {
   .bio {
     width: 100%;
     min-width: 0;
-    padding-inline-start: 4px;
-    font-size: 12px;
+    padding-inline-start: 0;
+    font-size: 12.5px;
     letter-spacing: 0.14em;
-    margin-top: 18px;
+    margin-top: 16px;
   }
   .bio-stage {
     display: grid;
@@ -1653,7 +1704,7 @@ input[type='range']::-moz-range-thumb {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 20px;
+    gap: 16px;
     width: 100%;
     margin-top: 20px;
   }
@@ -1661,8 +1712,8 @@ input[type='range']::-moz-range-thumb {
     gap: 10px;
   }
   .social-link {
-    width: 40px;
-    height: 40px;
+    width: 42px;
+    height: 42px;
   }
   .social-link svg {
     width: 19px;
@@ -1672,12 +1723,12 @@ input[type='range']::-moz-range-thumb {
     left: 0;
   }
   .blog-link {
-    height: 40px;
-    min-width: 130px;
-    padding: 0 16px;
+    height: 42px;
+    min-width: 132px;
+    padding: 0 18px;
     gap: 14px;
     margin-top: 0;
-    font-size: 12px;
+    font-size: 12.5px;
   }
   .bottom-bar {
     gap: 12px;
@@ -1686,13 +1737,20 @@ input[type='range']::-moz-range-thumb {
   .wallpaper-trigger,
   .wallpaper-restore,
   .music-trigger {
-    width: 43px;
-    height: 43px;
-    min-width: 43px;
-    max-width: 43px;
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    max-width: 42px;
     padding: 0;
     justify-content: center;
     border-radius: 50%;
+    background: rgba(28, 22, 40, 0.26);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+  .icp-footer {
+    /* Push ICP records below iOS Safari's floating bottom toolbar on initial load so they only appear when scrolling down. */
+    margin-top: calc(max(0px, 100lvh - 100svh) + max(24px, env(safe-area-inset-bottom)));
+    padding: 24px 20px max(24px, env(safe-area-inset-bottom));
   }
   .wallpaper-trigger > span:nth-child(2),
   .wallpaper-restore > span,
@@ -1769,9 +1827,12 @@ input[type='range']::-moz-range-thumb {
   .avatar-wave {
     display: none;
   }
+  .wordmark:hover,
+  .wordmark:active,
   .avatar-orbit:hover,
   .avatar-orbit:focus-visible,
-  .avatar-orbit:active {
+  .avatar-orbit:active,
+  .wallpaper-image {
     transform: none;
   }
 }

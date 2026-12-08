@@ -35,6 +35,7 @@
   const blogChoice = $derived(blogRoute?.mode === 'manual' ? blogRoute.source : 'auto');
 
   let activePanel = $state<'weather' | 'music' | null>(null);
+  let homeElement = $state<HTMLElement>();
   let panelElement = $state<HTMLElement>();
   let returnFocus: HTMLElement | null = null;
   let reducedMotion = $state(false);
@@ -395,6 +396,21 @@
         cancelBlogIdle();
       }
     };
+    let scrollFrame = 0;
+    const syncScrollProgress = () => {
+      scrollFrame = 0;
+      if (!homeElement) return;
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const progress = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+      homeElement.style.setProperty('--scroll-progress', progress.toFixed(4));
+    };
+    const onScroll = () => {
+      if (scrollFrame) return;
+      scrollFrame = requestAnimationFrame(syncScrollProgress);
+    };
+    syncScrollProgress();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
@@ -407,7 +423,10 @@
       clearTimeout(blogSettleTimer);
       clearTimeout(socialNoticeTimer);
       cancelAnimationFrame(videoLoadFrame);
+      cancelAnimationFrame(scrollFrame);
       window.removeEventListener('load', enableVideoStage);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
       unsubscribeMusic();
       player?.suspendBackground();
       cancelMusicIdle();
@@ -423,7 +442,7 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="home" style={`--accent-hue: ${data.accentHue}`}>
+<div class="home" bind:this={homeElement} style={`--accent-hue: ${data.accentHue}`}>
   <div class="wallpaper" aria-hidden="true">
     {#if previousWallpaper}<img class="wallpaper-image" src={previousWallpaper} alt="" />{/if}
     {#if defaultWallpaperActive}
@@ -459,7 +478,14 @@
 
   <div class="home-surface" inert={activePanel !== null}>
     <header class="topbar">
-      <a class="wordmark" href={blogUrl} target="_blank" rel="noopener noreferrer" aria-label="DcElysion 博客（新标签页）">
+      <a
+        class="wordmark"
+        class:is-custom-wallpaper={!defaultWallpaperActive}
+        href={blogUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="DcElysion 博客（新标签页）"
+      >
         <img src={data.logo} alt="DcElysion" width="192" height="55" fetchpriority="high" />
       </a>
       <button
