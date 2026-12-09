@@ -545,6 +545,10 @@ h1 {
   text-shadow: 0 1px 4px #0008;
 }
 
+html[data-hide-cn-beian] .icp-record-cn {
+  display: none;
+}
+
 .public-security-record {
   display: flex;
   align-items: center;

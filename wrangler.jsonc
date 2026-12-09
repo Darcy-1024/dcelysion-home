@@ -17,6 +17,10 @@
     {
       "pattern": "www.dcelysion.cn",
       "custom_domain": true
+    },
+    {
+      "pattern": "elysion.moe",
+      "custom_domain": true
     }
   ]
 }
