@@ -17,12 +17,12 @@ function hanging(): Promise<Response> { return new Promise(() => {}); }
 
 test('probe fixture matches contract; exact 20% boundary and single/zero successes', async () => {
   assert.equal(await digest(bytes), PROBE_SHA256);
-  const cf = { source: 'cloudflare' as const, elapsed: 1000 };
-  assert.equal(chooseBlogSource(cf, { source: 'edgeone', elapsed: 800 }), 'edgeone');
-  assert.equal(chooseBlogSource(cf, { source: 'edgeone', elapsed: 801 }), 'cloudflare');
-  assert.equal(chooseBlogSource(undefined, { source: 'edgeone', elapsed: 900 }), 'edgeone');
-  assert.equal(chooseBlogSource(cf), 'cloudflare');
-  assert.equal(chooseBlogSource(), 'cloudflare');
+  const eo = { source: 'edgeone' as const, elapsed: 1000 };
+  assert.equal(chooseBlogSource({ source: 'cloudflare', elapsed: 800 }, eo), 'cloudflare');
+  assert.equal(chooseBlogSource({ source: 'cloudflare', elapsed: 801 }, eo), 'edgeone');
+  assert.equal(chooseBlogSource({ source: 'cloudflare', elapsed: 900 }, undefined), 'cloudflare');
+  assert.equal(chooseBlogSource(undefined, eo), 'edgeone');
+  assert.equal(chooseBlogSource(), 'edgeone');
 });
 test('request allowlist/options, full-stream time and hash excluded from duration', async () => {
   let clockCalls = 0;
@@ -30,11 +30,11 @@ test('request allowlist/options, full-stream time and hash excluded from duratio
   const { router } = fixture(async (url, options) => {
     calls.push({ url: String(url), options });
     return new Response(new ReadableStream({ start(controller) { controller.enqueue(bytes.slice(0, 100)); controller.enqueue(bytes.slice(100)); controller.close(); } }), { headers: { 'content-type': 'application/octet-stream' } });
-  }, { timeoutMs: 250, now: () => [0, 10, 8, 100, 100][clockCalls++] ?? 100, digest });
+  }, { timeoutMs: 250, now: () => [0, 8, 10, 100, 100][clockCalls++] ?? 100, digest });
   const unmount = router.mount(() => {});
   await router.retest();
   assert.equal(router.snapshot.measured, true);
-  assert.equal(router.snapshot.source, 'edgeone'); // EOF at 8/10, despite validation finishing at 100.
+  assert.equal(router.snapshot.source, 'cloudflare'); // EOF at 8/10, despite validation finishing at 100.
   assert.deepEqual(calls.map(call => call.url), Object.values(BLOG_ORIGINS).map(origin => origin + PROBE_PATH));
   for (const { options } of calls) {
     assert.equal(options?.method, 'GET'); assert.equal(options?.credentials, 'omit'); assert.equal(options?.redirect, 'error'); assert.equal(options?.cache, 'no-store');
@@ -50,11 +50,11 @@ test('single success survives peer failure or timeout, including nonsettling tra
     }
   }
 });
-test('both failures stay on Cloudflare and retry only once after cooldown', async () => {
+test('both failures stay on EdgeOne and retry only once after cooldown', async () => {
   let calls = 0;
   const { router } = fixture(async () => { calls++; throw new Error('offline'); }, { retryDelayMs: 1 });
   const unmount = router.mount(() => {}, { autoProbe: false }); await router.probeOnce();
-  assert.equal(router.snapshot.source, 'cloudflare'); assert.equal(router.snapshot.measured, false);
+  assert.equal(router.snapshot.source, 'edgeone'); assert.equal(router.snapshot.measured, false);
   assert.equal(calls, 2);
   await wait(10);
   unmount(); const unmountAgain = router.mount(() => {}); await wait(10);
@@ -70,7 +70,7 @@ test('wrong status/MIME/hash/size/length/compression and never-ending body are r
   ];
   for (const make of bad) {
     const { router } = fixture(async () => make()); const unmount = router.mount(() => {});
-    await router.retest(); assert.equal(router.snapshot.measured, false); assert.equal(router.snapshot.source, 'cloudflare'); unmount();
+    await router.retest(); assert.equal(router.snapshot.measured, false); assert.equal(router.snapshot.source, 'edgeone'); unmount();
   }
 });
 test('hard deadline retains verified side and ignores hash completing after deadline', async () => {
@@ -98,9 +98,9 @@ test('old pending refresh consumes attempt; invalid version/source never supplie
   for (const invalid of [false, true]) {
     let calls = 0;
     const { router, stored } = fixture(async () => { calls++; return response(); });
-    stored.set(BLOG_ROUTE_KEY, JSON.stringify({ version: invalid ? 'old-version' : BLOG_ROUTE_VERSION, mode: 'auto', source: invalid ? 'https://evil.test' : 'edgeone', automaticSource: 'edgeone', status: 'pending', measured: false }));
+    stored.set(BLOG_ROUTE_KEY, JSON.stringify({ version: invalid ? 'old-version' : BLOG_ROUTE_VERSION, mode: 'auto', source: invalid ? 'https://evil.test' : 'cloudflare', automaticSource: 'cloudflare', status: 'pending', measured: false }));
     const unmount = router.mount(() => {}); await wait(10);
-    assert.equal(calls, invalid ? 2 : 0); if (!invalid) { assert.equal(router.snapshot.source, 'cloudflare'); await router.retest(); assert.equal(calls, 2); }
+    assert.equal(calls, invalid ? 2 : 0); if (!invalid) { assert.equal(router.snapshot.source, 'edgeone'); await router.retest(); assert.equal(calls, 2); }
     assert.ok(Object.values(BLOG_ORIGINS).some(origin => blogHref(router.snapshot.source).startsWith(origin))); unmount();
   }
 });
@@ -108,9 +108,9 @@ test('manual selection and new round invalidate old hash; auto reuses recommenda
   let oldHash!: (hash: string) => void; let hold = true; let calls = 0;
   const { router } = fixture(async () => { calls++; return response(); }, { digest: async () => hold ? new Promise<string>(resolve => { oldHash = resolve; }) : PROBE_SHA256 });
   const unmount = router.mount(() => {}); const old = router.retest(); await wait(1);
-  router.select('edgeone'); oldHash(PROBE_SHA256); await old; await wait();
-  assert.equal(router.snapshot.mode, 'manual'); assert.equal(router.snapshot.source, 'edgeone');
-  router.select('auto'); assert.equal(router.snapshot.source, 'cloudflare'); assert.equal(calls, 2);
+  router.select('cloudflare'); oldHash(PROBE_SHA256); await old; await wait();
+  assert.equal(router.snapshot.mode, 'manual'); assert.equal(router.snapshot.source, 'cloudflare');
+  router.select('auto'); assert.equal(router.snapshot.source, 'edgeone'); assert.equal(calls, 2);
   hold = false; await router.retest(); assert.equal(calls, 4); assert.equal(router.snapshot.mode, 'auto'); unmount();
 });
 test('cancelled round cannot overwrite fresh round or unmounted state', async () => {
@@ -120,7 +120,7 @@ test('cancelled round cannot overwrite fresh round or unmounted state', async ()
   await router.retest(); const expected = router.snapshot;
   resolvers.forEach(resolve => resolve(response())); await old; await wait(); assert.deepEqual(router.snapshot, expected); unmount();
 });
-test('production disabled starts no traffic, even explicit retest; href is always CF before results', async () => {
+test('production disabled starts no traffic, even explicit retest; href is always EdgeOne canonical before results', async () => {
   let calls = 0;
   const router = new BlogRouter(false, { fetch: async () => { calls++; return response(); }, storage: () => { throw new Error('blocked'); } });
   const unmount = router.mount(() => {}); await wait(5); await router.retest();
@@ -136,8 +136,9 @@ test('deferred mount waits for probeOnce and respects custom external blogUrl', 
   await router.probeOnce();
   assert.equal(calls, 2);
   assert.equal(usesManagedBlogRoute('https://blog.dcelysion.cn/'), true);
+  assert.equal(usesManagedBlogRoute('https://blog.elysion.moe/'), true);
   assert.equal(usesManagedBlogRoute('https://custom.example.com/blog'), false);
-  assert.equal(resolveBlogHref('https://blog.dcelysion.cn/', 'edgeone'), 'https://blog-eo.dcelysion.cn/');
-  assert.equal(resolveBlogHref('https://custom.example.com/blog', 'edgeone'), 'https://custom.example.com/blog');
+  assert.equal(resolveBlogHref('https://blog.dcelysion.cn/', 'cloudflare'), 'https://blog.elysion.moe/');
+  assert.equal(resolveBlogHref('https://custom.example.com/blog', 'cloudflare'), 'https://custom.example.com/blog');
   unmount();
 });

@@ -1,10 +1,10 @@
 // This switch is deliberately independent of media routing and entry visibility.
 export const BLOG_ROUTE_ENABLED = true;
 export const BLOG_ROUTE_KEY = 'dcelysion.blog-route.v1';
-export const BLOG_ROUTE_VERSION = 'probe-v1-32k-policy-v1';
+export const BLOG_ROUTE_VERSION = 'probe-v1-32k-policy-v2';
 export const BLOG_ORIGINS = {
-  cloudflare: 'https://blog.dcelysion.cn',
-  edgeone: 'https://blog-eo.dcelysion.cn',
+  cloudflare: 'https://blog.elysion.moe',
+  edgeone: 'https://blog.dcelysion.cn',
 } as const;
 export const PROBE_PATH = '/__route/probe-v1.bin';
 export const PROBE_BYTES = 32768;
@@ -28,7 +28,7 @@ interface Dependencies {
   timeoutMs: number;
   retryDelayMs: number;
 }
-const initialState = (): BlogRouteState => ({ version: BLOG_ROUTE_VERSION, mode: 'auto', source: 'cloudflare', automaticSource: 'cloudflare', status: 'ready', measured: false });
+const initialState = (): BlogRouteState => ({ version: BLOG_ROUTE_VERSION, mode: 'auto', source: 'edgeone', automaticSource: 'edgeone', status: 'ready', measured: false });
 const isSource = (value: unknown): value is BlogSource => value === 'cloudflare' || value === 'edgeone';
 export function blogHref(source: BlogSource): string { return `${BLOG_ORIGINS[source]}/`; }
 export function usesManagedBlogRoute(configuredUrl?: string): boolean {
@@ -44,8 +44,8 @@ export function resolveBlogHref(configuredUrl: string | undefined, source: BlogS
   return usesManagedBlogRoute(configuredUrl) ? blogHref(source) : configuredUrl!.trim();
 }
 export function chooseBlogSource(cf?: ProbeResult, eo?: ProbeResult): BlogSource {
-  if (!cf) return eo ? 'edgeone' : 'cloudflare';
-  return eo && eo.elapsed <= cf.elapsed * 0.8 ? 'edgeone' : 'cloudflare';
+  if (!eo) return cf ? 'cloudflare' : 'edgeone';
+  return cf && cf.elapsed <= eo.elapsed * 0.8 ? 'cloudflare' : 'edgeone';
 }
 const defaults: Dependencies = {
   fetch: (...args) => globalThis.fetch(...args),

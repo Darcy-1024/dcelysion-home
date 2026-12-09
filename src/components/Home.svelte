@@ -31,7 +31,7 @@
   let blogRouter: BlogRouter | undefined;
   let blogRoute = $state<BlogRouteState | undefined>();
   const managedBlogRoute = $derived(usesManagedBlogRoute(data.blogUrl));
-  const blogUrl = $derived(resolveBlogHref(data.blogUrl, blogRoute?.source ?? 'cloudflare'));
+  const blogUrl = $derived(resolveBlogHref(data.blogUrl, blogRoute?.source ?? 'edgeone'));
   const blogChoice = $derived(blogRoute?.mode === 'manual' ? blogRoute.source : 'auto');
 
   let activePanel = $state<'weather' | 'music' | null>(null);
@@ -582,7 +582,7 @@
           <button type="button" aria-pressed={blogChoice === 'edgeone'} onclick={() => blogRouter?.select('edgeone')}>EdgeOne</button>
           <button type="button" onclick={() => void blogRouter?.retest()}>重新测速</button>
           <span role="status">
-            {blogRoute?.status === 'pending' ? '正在选择线路' : blogRoute?.source === 'edgeone' ? '当前线路：EdgeOne' : '当前线路：Cloudflare'}
+            {blogRoute?.status === 'pending' ? '正在选择线路' : blogRoute?.source === 'cloudflare' ? '当前线路：Cloudflare' : '当前线路：EdgeOne'}
           </span>
         </div>
         <!-- BLOG_ENTRY_END -->

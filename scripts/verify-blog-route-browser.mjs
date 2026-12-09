@@ -24,8 +24,8 @@ import ${JSON.stringify(resolve(root, 'src/styles/global.css'))};
 const originalFetch = globalThis.fetch;
 globalThis.fetch = (input, options) => {
  const url = String(input);
- if (url === 'https://blog.dcelysion.cn/__route/probe-v1.bin') return originalFetch('http://127.0.0.1:4391/__route/probe-v1.bin', options);
- if (url === 'https://blog-eo.dcelysion.cn/__route/probe-v1.bin') return originalFetch('http://127.0.0.1:4392/__route/probe-v1.bin', options);
+ if (url === 'https://blog.elysion.moe/__route/probe-v1.bin') return originalFetch('http://127.0.0.1:4391/__route/probe-v1.bin', options);
+ if (url === 'https://blog.dcelysion.cn/__route/probe-v1.bin') return originalFetch('http://127.0.0.1:4392/__route/probe-v1.bin', options);
  return originalFetch(input, options);
 };
 mount(Home, { target: document.getElementById('app'), props: { data, icons: {} } });`;
@@ -57,7 +57,7 @@ await serve(4390, async (req, res) => {
     res.end(await readFile(file));
   } catch { res.statusCode = 404; res.end(); }
 });
-for (const [port, delay] of [[4391, 650], [4392, 300]]) await serve(port, (req, res) => {
+for (const [port, delay] of [[4391, 300], [4392, 650]]) await serve(port, (req, res) => {
   if (port === 4391) cfRequests++; else eoRequests++;
   assert.equal(req.url, '/__route/probe-v1.bin');
   assert.equal(req.headers.origin, 'http://127.0.0.1:4390');
@@ -91,25 +91,25 @@ try {
   // Immediate click opens the default native anchor, before the slow probe finishes.
   const early = page.waitForEvent('popup'); await anchor.click(); const popup = await early;
   await popup.waitForLoadState(); assert.equal(popup.url(), 'https://blog.dcelysion.cn/'); await popup.close();
-  evidence.push('早点击默认 Cloudflare；普通 target=_blank 锚点立即打开');
-  await page.waitForFunction(() => document.querySelector('a.blog-link')?.getAttribute('href') === 'https://blog-eo.dcelysion.cn/');
+  evidence.push('早点击默认 EdgeOne 规范域；普通 target=_blank 锚点立即打开');
+  await page.waitForFunction(() => document.querySelector('a.blog-link')?.getAttribute('href') === 'https://blog.elysion.moe/');
   assert.equal(cfRequests, 1); assert.equal(eoRequests, 1);
-  evidence.push('两个本地不同 origin 真实 CORS 读取和 SHA-256 校验，EO 优势达到阈值后更新 href');
-  await page.getByRole('button', { name: 'Cloudflare', exact: true }).click();
+  evidence.push('两个本地不同 origin 真实 CORS 读取和 SHA-256 校验，CF 优势达到阈值后更新 href');
+  await page.getByRole('button', { name: 'EdgeOne', exact: true }).click();
   assert.equal(await anchor.getAttribute('href'), 'https://blog.dcelysion.cn/');
-  assert.equal(await page.getByRole('button', { name: 'Cloudflare', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.getByRole('button', { name: 'EdgeOne', exact: true }).getAttribute('aria-pressed'), 'true');
   await page.getByRole('button', { name: '自动', exact: true }).click();
-  assert.equal(await anchor.getAttribute('href'), 'https://blog-eo.dcelysion.cn/');
+  assert.equal(await anchor.getAttribute('href'), 'https://blog.elysion.moe/');
   assert.equal(cfRequests, 1); assert.equal(eoRequests, 1);
   const keyboardPopup = page.waitForEvent('popup'); await anchor.focus(); await page.keyboard.press('Enter');
-  const keyboardTab = await keyboardPopup; await keyboardTab.waitForLoadState(); assert.equal(keyboardTab.url(), 'https://blog-eo.dcelysion.cn/'); await keyboardTab.close();
+  const keyboardTab = await keyboardPopup; await keyboardTab.waitForLoadState(); assert.equal(keyboardTab.url(), 'https://blog.elysion.moe/'); await keyboardTab.close();
   const middlePopup = context.waitForEvent('page', { timeout: 10000 }); await anchor.click({ button: 'middle' });
-  const middleTab = await middlePopup; await middleTab.waitForLoadState(); assert.equal(middleTab.url(), 'https://blog-eo.dcelysion.cn/'); await middleTab.close();
+  const middleTab = await middlePopup; await middleTab.waitForLoadState(); assert.equal(middleTab.url(), 'https://blog.elysion.moe/'); await middleTab.close();
   const ctrlPopup = context.waitForEvent('page', { timeout: 10000 }); await anchor.click({ modifiers: ['Control'] });
-  const ctrlTab = await ctrlPopup; await ctrlTab.waitForLoadState(); assert.equal(ctrlTab.url(), 'https://blog-eo.dcelysion.cn/'); await ctrlTab.close();
+  const ctrlTab = await ctrlPopup; await ctrlTab.waitForLoadState(); assert.equal(ctrlTab.url(), 'https://blog.elysion.moe/'); await ctrlTab.close();
   evidence.push('手动/自动复用、aria-pressed、Enter、中键、Ctrl 点击保留新标签语义');
   await page.getByRole('button', { name: '重新测速', exact: true }).click();
-  await page.getByRole('button', { name: 'Cloudflare', exact: true }).click();
+  await page.getByRole('button', { name: 'EdgeOne', exact: true }).click();
   await page.waitForTimeout(800);
   assert.equal(await anchor.getAttribute('href'), 'https://blog.dcelysion.cn/');
   await page.reload(); await anchor.waitFor(); await page.waitForTimeout(100);
@@ -122,7 +122,7 @@ try {
   await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('dcelysion.blog-route.v1') || '{}').status === 'ready');
   assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('dcelysion.blog-route.v1')).measured), false);
   assert.equal(await anchor.getAttribute('href'), 'https://blog.dcelysion.cn/');
-  evidence.push('撤掉本地 CORS 头后浏览器双失败降级 CF');
+  evidence.push('撤掉本地 CORS 头后浏览器双失败降级 EdgeOne 规范域');
   const production = await context.newPage(); const productionProbes = [];
   const fontResponses = [];
   production.on('response', response => {
@@ -131,7 +131,7 @@ try {
   production.on('pageerror', error => errors.push(error.message));
   await production.route('https://**/*', async route => {
     const url = new URL(route.request().url());
-    if (['blog.dcelysion.cn', 'blog-eo.dcelysion.cn'].includes(url.hostname) && url.pathname === '/__route/probe-v1.bin') {
+    if (['blog.dcelysion.cn', 'blog.elysion.moe'].includes(url.hostname) && url.pathname === '/__route/probe-v1.bin') {
       productionProbes.push(url.href);
       await new Promise(resolve => setTimeout(resolve, url.hostname === 'blog.dcelysion.cn' ? 650 : 300));
       return route.fulfill({ status: 200, headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(probe.length), 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Length, Content-Encoding' }, body: probe });
@@ -144,8 +144,8 @@ try {
   assert.equal(await production.locator('.blog-route-controls').count(), 1);
   assert.equal(await production.locator('.blog-route-controls').isHidden(), true);
   assert.equal(await production.locator('.blog-route-controls').getAttribute('hidden'), '');
-  await production.waitForFunction(() => document.querySelector('a.blog-link')?.getAttribute('href') === 'https://blog-eo.dcelysion.cn/');
-  assert.deepEqual(productionProbes.sort(), ['https://blog-eo.dcelysion.cn/__route/probe-v1.bin', 'https://blog.dcelysion.cn/__route/probe-v1.bin'].sort());
+  await production.waitForFunction(() => document.querySelector('a.blog-link')?.getAttribute('href') === 'https://blog.elysion.moe/');
+  assert.deepEqual(productionProbes.sort(), ['https://blog.elysion.moe/__route/probe-v1.bin', 'https://blog.dcelysion.cn/__route/probe-v1.bin'].sort());
   const html = await readFile(resolve(root, 'dist/index.html'), 'utf8');
   assert.ok(!html.includes('fixture.js'));
   assert.ok(!html.includes('127.0.0.1:439'));
