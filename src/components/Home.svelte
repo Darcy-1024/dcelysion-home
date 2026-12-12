@@ -45,18 +45,16 @@
   let mobileWallpaper = $state(false);
   let mounted = $state(false);
   let showCnBeian = $state(true);
-  let videoStageReady = $state(false);
   let videoFailed = $state(false);
   let videoPlaying = $state(false);
   let videoReady = $state(false);
   let saveData = $state(false);
   let pageVisible = $state(true);
   let videoStarted = $state(false);
-  let blogProbeSettled = false;
+  let blogProbeDeadline = $state(false);
   let videoController: ReturnType<typeof attachVideo> | undefined;
   const wallpaperCandidate = new WallpaperCandidate();
   let cancelMusicIdle = () => {};
-  let cancelBlogIdle = () => {};
   let unsubscribeMusic = () => {};
   let musicPromise: Promise<void> | undefined;
   let musicLoading = $state(false);
@@ -83,14 +81,22 @@
   let showPlaylist = $state(false);
   const track = $derived(music?.track ?? data.tracks[0]);
 
-  function scheduleBlogProbe() {
-    cancelBlogIdle();
-    if (!alive || !managedBlogRoute || !backgroundAllowed()) return;
-    if (defaultWallpaperActive && !videoFailed && !reducedMotion && !videoPlaying && !blogProbeSettled) return;
-    cancelBlogIdle = afterLoadIdle(() => {
-      if (alive && managedBlogRoute && backgroundAllowed()) void blogRouter?.probeOnce();
-    });
-  }
+  const waitingForVideo = $derived(defaultWallpaperActive && !videoFailed && !reducedMotion && !videoPlaying);
+
+  // A slow video must not indefinitely block route selection. Music is always available on demand.
+  $effect(() => {
+    if (!mounted || !pageVisible || saveData) return;
+    const waiting = waitingForVideo;
+    if (waiting && !blogProbeDeadline) return;
+    const cancelProbe = managedBlogRoute ? afterLoadIdle(() => {
+      if (alive && backgroundAllowed()) void blogRouter?.probeOnce();
+    }) : undefined;
+    if (!waiting) scheduleMusic();
+    return () => {
+      cancelProbe?.();
+      cancelMusicIdle();
+    };
+  });
 
   function videoAction(node: HTMLVideoElement) {
     videoStarted = true;
@@ -102,14 +108,12 @@
         videoPlaying = playing;
         if (playing) {
           videoReady = true;
-          scheduleBlogProbe();
         }
       },
       () => {
         videoFailed = true;
         videoPlaying = false;
         videoReady = false;
-        scheduleBlogProbe();
       },
       () => alive && pageVisible && !saveData && !reducedMotion && defaultWallpaperActive,
     );
@@ -135,7 +139,6 @@
         unsubscribeMusic = player.subscribe((state) => {
           music = state;
         });
-        if (backgroundAllowed()) player.preloadFirstTrack();
       })
       .catch(() => {
         if (alive) musicError = '播放器加载失败，请重试';
@@ -151,9 +154,9 @@
     cancelMusicIdle();
     if (!alive || !backgroundAllowed()) return;
     cancelMusicIdle = afterLoadIdle(() => {
-      if (!alive || !backgroundAllowed()) return;
+      if (!alive || waitingForVideo || !backgroundAllowed()) return;
       void ensureMusicPlayer().then(() => {
-        if (alive && backgroundAllowed()) player?.preloadFirstTrack();
+        if (alive && !waitingForVideo && backgroundAllowed()) player?.preloadFirstTrack();
       });
     });
   }
@@ -213,7 +216,6 @@
       currentWallpaper = candidate.url;
       defaultWallpaperActive = false;
       wallpaperCandidate.clear();
-      scheduleBlogProbe();
     } catch {
       if (alive && version === wallpaperVersion) wallpaperNotice = '这张壁纸暂时加载不了，再试一次吧';
     } finally {
@@ -299,15 +301,6 @@
     const unsubscribeBlog = blogRouter.mount((state) => {
       blogRoute = state;
     }, { autoProbe: false });
-    mounted = true;
-    let videoLoadFrame = 0;
-    const enableVideoStage = () => {
-      videoLoadFrame = requestAnimationFrame(() => {
-        if (alive) videoStageReady = true;
-      });
-    };
-    if (document.readyState === 'complete') enableVideoStage();
-    else window.addEventListener('load', enableVideoStage, { once: true });
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const mobile = window.matchMedia('(max-width: 640px)');
     reducedMotion = motion.matches;
@@ -342,7 +335,6 @@
       reducedMotion = motion.matches;
       if (!pageVisible) videoStarted = false;
       startTyping();
-      scheduleBlogProbe();
     };
     const setWallpapers = () => {
       mobileWallpaper = mobile.matches;
@@ -358,12 +350,10 @@
         previousWallpaper = '';
         videoFailed = false;
       }
-      scheduleBlogProbe();
     };
     motion.addEventListener('change', onMotion);
     mobile.addEventListener('change', setWallpapers);
     setWallpapers();
-    void loadWeather(readSelectedCity());
     const greetingClock = new GreetingClock((value) => {
       greeting = value;
     });
@@ -372,17 +362,16 @@
     const onConnection = () => {
       saveData = connection?.saveData === true;
       if (!pageVisible) videoStarted = false;
-      scheduleMusic();
-      scheduleBlogProbe();
     };
     saveData = connection?.saveData === true;
     pageVisible = document.visibilityState === 'visible';
     connection?.addEventListener('change', onConnection);
-    scheduleMusic();
-    scheduleBlogProbe();
+    mounted = true;
+    void tick().then(() => {
+      if (alive && weatherVersion === 0) void loadWeather(readSelectedCity());
+    });
     const blogSettleTimer = setTimeout(() => {
-      blogProbeSettled = true;
-      scheduleBlogProbe();
+      blogProbeDeadline = true;
     }, 1200);
     const onVisible = () => {
       pageVisible = document.visibilityState === 'visible';
@@ -390,12 +379,9 @@
         videoController?.resume();
         void loadWeather(selectedCity);
         greetingClock.resume();
-        scheduleMusic();
-        scheduleBlogProbe();
       } else {
         videoController?.pause();
         cancelMusicIdle();
-        cancelBlogIdle();
       }
     };
     let scrollFrame = 0;
@@ -424,15 +410,12 @@
       clearTimeout(typeTimer);
       clearTimeout(blogSettleTimer);
       clearTimeout(socialNoticeTimer);
-      cancelAnimationFrame(videoLoadFrame);
       cancelAnimationFrame(scrollFrame);
-      window.removeEventListener('load', enableVideoStage);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
       unsubscribeMusic();
       player?.suspendBackground();
       cancelMusicIdle();
-      cancelBlogIdle();
       wallpaperCandidate.clear();
       connection?.removeEventListener('change', onConnection);
       motion.removeEventListener('change', onMotion);
@@ -460,7 +443,7 @@
           onintroend={() => { previousWallpaper = ''; }} />
       {/key}
     {/if}
-    {#if mounted && videoStageReady && defaultWallpaperActive && !reducedMotion && !saveData && !videoFailed && (pageVisible || videoStarted)}
+    {#if mounted && defaultWallpaperActive && !reducedMotion && !saveData && !videoFailed && (pageVisible || videoStarted)}
       {#key defaultWallpaper.video}
         <video
           use:videoAction
