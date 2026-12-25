@@ -50,7 +50,8 @@ const serve = async (port, handler) => { const server = createServer(handler); s
 await serve(4390, async (req, res) => {
   try {
     const pathname = new URL(req.url, 'http://127.0.0.1:4390').pathname;
-    if (pathname === '/') { res.setHeader('Content-Type', 'text/html'); res.end('<!doctype html><html><head><link rel="stylesheet" href="/fixture.css"></head><body><div id="app"></div><script type="module" src="/fixture.js"></script></body></html>'); return; }
+    if (pathname === '/') { res.setHeader('Content-Type', 'text/html'); res.end('<!doctype html><html><head><link rel="stylesheet" href="/fixture.css"></head><body><div id="app"></div><img hidden alt="" src="/fixture-load.png"><script type="module" src="/fixture.js"></script></body></html>'); return; }
+    if (pathname === '/navigation/') { res.setHeader('Content-Type', 'text/html'); res.end('<title>Navigation fixture</title>'); return; }
     if (pathname === '/production/') { res.setHeader('Content-Type', 'text/html'); res.end(await readFile(resolve(root, 'dist/index.html'))); return; }
     const file = pathname.startsWith('/fixture.') ? resolve(output, pathname.slice(1)) : pathname.startsWith('/_astro/') ? resolve(root, 'dist', pathname.slice(1)) : resolve(root, 'public', pathname.slice(1));
     res.setHeader('Content-Type', extname(file) === '.js' ? 'text/javascript' : extname(file) === '.css' ? 'text/css' : 'application/octet-stream');
@@ -82,15 +83,25 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   const errors = []; page.on('pageerror', error => errors.push(error.message));
-  await page.goto('http://127.0.0.1:4390/');
+  // Hold the first load event so the idle probe starts after the early click.
+  const fixtureLoad = Promise.withResolvers();
+  await page.route('**/fixture-load.png', async route => {
+    await fixtureLoad.promise;
+    return route.abort();
+  }, { times: 1 });
   const anchor = page.locator('a.blog-link');
-  await anchor.waitFor();
-  assert.equal(await anchor.getAttribute('href'), 'https://blog.dcelysion.cn/');
-  assert.equal(await anchor.getAttribute('target'), '_blank');
-  assert.equal(await anchor.getAttribute('rel'), 'noopener noreferrer');
-  // Immediate click opens the default native anchor, before the slow probe finishes.
-  const early = page.waitForEvent('popup'); await anchor.click(); const popup = await early;
-  await popup.waitForLoadState(); assert.equal(popup.url(), 'https://blog.dcelysion.cn/'); await popup.close();
+  try {
+    await page.goto('http://127.0.0.1:4390/', { waitUntil: 'domcontentloaded' });
+    await anchor.waitFor();
+    assert.equal(await anchor.getAttribute('href'), 'https://blog.dcelysion.cn/');
+    assert.equal(await anchor.getAttribute('target'), '_blank');
+    assert.equal(await anchor.getAttribute('rel'), 'noopener noreferrer');
+    const early = page.waitForEvent('popup'); await anchor.click(); const popup = await early;
+    await popup.waitForLoadState(); assert.equal(popup.url(), 'https://blog.dcelysion.cn/'); await popup.close();
+    assert.equal(cfRequests + eoRequests, 0);
+  } finally {
+    fixtureLoad.resolve();
+  }
   evidence.push('早点击默认 EdgeOne 规范域；普通 target=_blank 锚点立即打开');
   await page.waitForFunction(() => document.querySelector('a.blog-link')?.getAttribute('href') === 'https://blog.elysion.moe/');
   assert.equal(cfRequests, 1); assert.equal(eoRequests, 1);
@@ -103,10 +114,23 @@ try {
   assert.equal(cfRequests, 1); assert.equal(eoRequests, 1);
   const keyboardPopup = page.waitForEvent('popup'); await anchor.focus(); await page.keyboard.press('Enter');
   const keyboardTab = await keyboardPopup; await keyboardTab.waitForLoadState(); assert.equal(keyboardTab.url(), 'https://blog.elysion.moe/'); await keyboardTab.close();
-  const middlePopup = context.waitForEvent('page', { timeout: 10000 }); await anchor.click({ button: 'middle' });
-  const middleTab = await middlePopup; await middleTab.waitForLoadState(); assert.equal(middleTab.url(), 'https://blog.elysion.moe/'); await middleTab.close();
-  const ctrlPopup = context.waitForEvent('page', { timeout: 10000 }); await anchor.click({ modifiers: ['Control'] });
-  const ctrlTab = await ctrlPopup; await ctrlTab.waitForLoadState(); assert.equal(ctrlTab.url(), 'https://blog.elysion.moe/'); await ctrlTab.close();
+  // Chromium can start a native background-tab navigation before Playwright can route it.
+  // The browser still handles the real anchor clicks, with a local destination in this fixture.
+  const localDestination = 'http://127.0.0.1:4390/navigation/';
+  const selectedHref = await anchor.getAttribute('href');
+  await anchor.evaluate((element, href) => element.setAttribute('href', href), localDestination);
+  try {
+    for (const options of [{ button: 'middle' }, { modifiers: ['Control'] }]) {
+      const opened = context.waitForEvent('page', { timeout: 10000 });
+      await anchor.click(options);
+      const tab = await opened;
+      await tab.waitForURL(localDestination);
+      assert.equal(await tab.title(), 'Navigation fixture');
+      await tab.close();
+    }
+  } finally {
+    await anchor.evaluate((element, href) => element.setAttribute('href', href), selectedHref);
+  }
   evidence.push('手动/自动复用、aria-pressed、Enter、中键、Ctrl 点击保留新标签语义');
   await page.getByRole('button', { name: '重新测速', exact: true }).click();
   await page.getByRole('button', { name: 'EdgeOne', exact: true }).click();
@@ -202,7 +226,7 @@ try {
   await fallback.waitForFunction(expected => document.querySelector('.bio-text')?.textContent !== expected, bio);
   await fallback.waitForFunction(expected => document.querySelector('.bio-text')?.textContent === expected, bio, { timeout: Math.max(10000, Array.from(bio).length * 200) });
   assert.equal(errors.length, 0, errors.join('\n'));
-  evidence.push('正式 dist 完成 hydration：入口可见、控件隐藏，自动发起两个被拦截探针并选择 EO，无真实生产请求、无夹具引用');
+  evidence.push('正式 dist 完成 hydration：入口可见、控件隐藏，自动发起两个被拦截探针并选择 CF，无真实生产请求、无夹具引用');
   evidence.push('正式 dist 缺少 Intl.Segmenter：bio 完整，天气初始化与城市选择继续工作，动态切换动效后打字仍能显示全文');
   await page.screenshot({ path: resolve(output, 'fixture.png'), fullPage: true });
   await writeFile(resolve(output, 'browser-result.json'), JSON.stringify({ localFixture: true, liveProductionProbe: false, evidence, cfRequests, eoRequests, productionProbes, fonts, fontBytes, onDemandFonts, errors }, null, 2));

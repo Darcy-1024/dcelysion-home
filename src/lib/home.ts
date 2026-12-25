@@ -17,3 +17,35 @@ export interface HomeData {
   accentHue: number;
 }
 export type IconData = { body: string; width: number; height: number };
+
+export type WallpaperDevice = keyof HomeData['wallpapers'];
+
+export interface WallpaperDisplayEntry {
+  display: string;
+  sourceSha256: string;
+  displaySha256: string;
+  sourceBytes: number;
+  displayBytes: number;
+  sourceWidth: number;
+  sourceHeight: number;
+  displayWidth: number;
+  displayHeight: number;
+}
+
+export type WallpaperDisplayManifest = {
+  version: number;
+  originals: Record<string, string>;
+} & Record<WallpaperDevice, Record<string, WallpaperDisplayEntry>>;
+
+export function resolveHomeWallpapers(
+  home: HomeData,
+  displayManifest: Record<WallpaperDevice, Record<string, Pick<WallpaperDisplayEntry, 'display'>>>,
+): HomeData {
+  return {
+    ...home,
+    wallpapers: {
+      desktop: home.wallpapers.desktop.map(url => displayManifest.desktop[url]?.display ?? url),
+      mobile: home.wallpapers.mobile.map(url => displayManifest.mobile[url]?.display ?? url),
+    },
+  };
+}

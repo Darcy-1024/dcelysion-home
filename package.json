@@ -9,11 +9,16 @@
     "dev": "astro dev --host 127.0.0.1",
     "build": "astro build",
     "verify": "pnpm check && pnpm test && pnpm build && tsx scripts/verify-assets.ts",
+    "verify:browser:route": "node scripts/verify-blog-route-browser.mjs",
+    "verify:browser:wallpaper": "node scripts/verify-wallpaper-browser.mjs",
+    "verify:browser": "pnpm verify:browser:route && pnpm verify:browser:wallpaper",
     "deploy": "pnpm verify && wrangler deploy",
     "preview": "astro preview --host 127.0.0.1",
     "check": "astro check",
     "test": "node --import tsx --test src/lib/*.test.ts",
-    "sync:blog": "tsx scripts/sync-blog.ts"
+    "sync:blog": "tsx scripts/sync-blog.ts",
+    "wallpapers:prepare": "tsx scripts/prepare-wallpapers.ts",
+    "wallpapers:check": "tsx scripts/prepare-wallpapers.ts --check"
   },
   "dependencies": {
     "@astrojs/svelte": "9.0.1",

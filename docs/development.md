@@ -2,6 +2,8 @@
 
 独立个人主页，使用 Astro + Svelte + TypeScript。博客源码仅用于显式同步资料，日常开发与构建不依赖博客目录。
 
+设计与交互参考：[余弦の博客与 GitHub 项目](cosine.md)（首屏、窄屏、音乐、动效与验收）。
+
 ## 本地运行
 
 需要 Node.js >= 22.23.0、Corepack，项目固定使用 pnpm 11.22.0。
@@ -45,7 +47,8 @@ corepack pnpm sync:blog -- ..\DcElysion-blog
 脚本只读取博客中明确配置的个人资料、QQ/邮箱/B站、站点地址、随机图片清单、favicon、音乐清单和主题色；不执行博客的配置代码，也不会更改博客。先校验全部输入，再覆盖独立项目中对应资源，不删除旧文件。
 
 - `src/data/home.json`：可单独维护的资料快照；再次同步保留主页显示名、Logo 和默认动态壁纸，其余博客资料会覆盖。
-- `public/assets/blog/`：56 张已配置随机图片和头像的本地副本；favicon 也来自博客。
+- `public/assets/blog/`：76 张已配置随机壁纸（桌面 43 张、移动 33 张）与头像的本地副本；favicon 也来自博客。
+- `sync:blog` 对壁纸类别（`DesktopWallpaper`、`MobileWallpaper`）具备同名哈希冲突阻断保护：目标文件与来源内容 SHA-256 相同则跳过复制；同名但 SHA-256 不同时报错阻断，不覆盖已有文件；不删除历史原图。
 - 歌单、曲目顺序、封面与音频地址沿用博客，音频仍从现有媒体域加载；不会复制音频文件。
 - 邮箱以 Base64 编码保存并在点击时解码。编码用于避免页面直接展示明文，不是加密或访问控制。
 
@@ -54,7 +57,9 @@ corepack pnpm sync:blog -- ..\DcElysion-blog
 - 首屏默认播放 Elysia 动态壁纸，按 640px 断点选择横屏或竖屏视频；加载失败、禁止自动播放或减少动态效果时保留同一视频的静态海报。视频在挂载确定屏宽后立即请求并尝试播放，不等待海报、页面 load 或空闲。随机壁纸只在点击时按需加载，失败保留背景。天气初始化在首轮 DOM 更新后启动。博客自动测速等待视频开始播放或挂载满 1.2 秒，再于页面 load 后空闲执行；静态模式或视频失败无需等视频。
 - 头像带三层波纹，悬停、键盘聚焦和触屏按压时上浮；减少动态效果时关闭波纹与上浮。
 - 界面正文沿用博客 MiSans VF，主页名称用霞鹜文楷 Regular；字体以本地 WOFF2 加载。MiSans 按 `unicode-range` 分为常用包和其余字符包，保留原字体的 22,541 个字符及 150–700 可变字重，天气城市、新歌名按需加载对应包；常用包约 112 KiB，不再整包下载 8.46 MiB。文件名带内容哈希。文楷已更新至官方 [v1.530](https://github.com/lxgw/LxgwWenKai/releases/tag/v1.530)，由该版本 Regular TTF 生成，保留原子集及当前名称、简介的字符；修改名称时需更新该字体子集，未包含字符回退到 MiSans。文楷字体 URL 的版本参数用于更新浏览器缓存。
-- 壁纸保留原始像素、分辨率和文件内容，不做缩小或有损重编码。随机图库继续使用已有的点击按需加载策略；大图的网络成本仍然存在。
+- `public/assets/blog/` 中的全部 76 张原图仍完整逐字节保留，保留原始像素、分辨率和文件内容，不做就地修改或替换。随机图库继续使用已有的点击按需加载策略。
+- 为解决少数超大随机壁纸（如 `m10.avif` 16.53 MiB 在 10 Mbps 下超时、高分辨率桌面图解码内存过高）的弱网长尾等待问题，新增显式离线派生脚本 `scripts/prepare-wallpapers.ts`（`corepack pnpm wallpapers:prepare` / `corepack pnpm wallpapers:check`，不绑定进普通 `pnpm build`）。脚本使用 Python Pillow（`libavif` 4:4:4 色度采样并保留 ICC 色彩配置）将经人工画质裁决采用的首批 13 张候选（桌面 3 张、移动 10 张；由 52.33 MiB 降至 12.09 MiB）输出到独立目录 `public/assets/wallpaper-display/{desktop,mobile}/<name>.<hash>.avif`，并在 `src/data/wallpaper-display.json` 记录映射及 76 张原图 SHA-256 基线。
+- `src/pages/index.astro` 在构建期完成展示 URL 映射（`Home.svelte` 保持零侵入）；`public/_headers` 为 `/assets/wallpaper-display/*` 配置 `public, max-age=31536000, immutable`。从 `src/data/wallpaper-display.json` 删除单条映射即可单张无痛回退原图。
 - 天气直接从访客浏览器请求 UAPI，未指定城市时按网络出口 IP 估算；无需精确位置权限。手动城市和自动定位各自缓存 30 分钟，失败显示旧缓存或重试状态，请求 8 秒超时。网络代理可能影响城市判断。
 - 天气依赖第三方服务当前的匿名访问及跨域策略，限流或网络故障不会影响主页和音乐。更换供应商只需修改 `src/lib/weather.ts`。
 - 天气胶囊同时显示问候，天气面板显示对应的当前时间。问候使用设备时区，与访客系统时钟一致，手动天气城市不改变它：05:00–08:59 早上好、09:00–10:59 上午好、11:00–12:59 中午好、13:00–16:59 下午好、17:00–18:59 傍晚好，其余为晚上好。
@@ -81,6 +86,10 @@ python scripts/split-font.py
 生成脚本检查全部字符覆盖、分包不重叠及可变字重轴一致。即使暂时不重生成，新文字也可从其余包加载。所有分包总计约 8.93 MiB，比原整包略大；收益来自浏览器只下载实际用到的包，不是缩减字体字符或字形质量。
 
 浏览器回归先运行 `build`，再设置 `BLOG_ROUTE_BROWSER_RUNTIME` 为已安装、包含 Playwright 的运行时目录，执行 `node scripts/verify-blog-route-browser.mjs`。脚本使用本地服务和 Edge，测试时显式显示线路控件；正式构建应为博客入口可见、线路控件隐藏且自动测速开启。真实线上探针、天气和媒体请求均被拦截，结果不是线上服务验收。另验证缺少 `Intl.Segmenter` 时简介、天气和时钟仍能初始化，并保存桌面/手机截图和字体响应字节记录到 `.validation/blog-route-b/`。
+
+可选浏览器回归入口需先设置 `BLOG_ROUTE_BROWSER_RUNTIME`，提供 `corepack pnpm verify:browser:route`、`corepack pnpm verify:browser:wallpaper` 与 `corepack pnpm verify:browser`。这些检查仍属于本地模拟/拦截环境验收，不代表线上实测。
+
+离线综合验收可运行 `corepack pnpm verify`：依次执行 `check`、`test`、`build` 与 `tsx scripts/verify-assets.ts`，纯离线且不强绑 Playwright。`verify-assets.ts` 会校验 76 张原图的 SHA-256、展示映射与单文件 < 2 MiB 限制，并对重复哈希壁纸（如 `d14.avif` 与 `d40.avif`）输出非阻断 `[WARN]`。
 
 ## 验证
 

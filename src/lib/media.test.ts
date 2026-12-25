@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WallpaperCandidate, attachVideo, afterLoadIdle, backgroundAllowed } from './media';
+import home from '../data/home.json';
+import { resolveHomeWallpapers } from './home';
+
+test('display wallpaper mappings preserve order and fall back to original URLs', () => {
+  const [desktop] = home.wallpapers.desktop;
+  const [mobile] = home.wallpapers.mobile;
+  const mappings = {
+    desktop: { [desktop]: { display: '/assets/wallpaper-display/desktop/d1.test.avif' } },
+    mobile: { [mobile]: { display: '/assets/wallpaper-display/mobile/m1.test.avif' } },
+  };
+  const resolved = resolveHomeWallpapers(home, mappings);
+  assert.deepEqual(resolved.wallpapers.desktop, [mappings.desktop[desktop].display, ...home.wallpapers.desktop.slice(1)]);
+  assert.deepEqual(resolved.wallpapers.mobile, [mappings.mobile[mobile].display, ...home.wallpapers.mobile.slice(1)]);
+  assert.equal(resolved.defaultWallpaper, home.defaultWallpaper);
+  delete mappings.desktop[desktop];
+  assert.deepEqual(resolveHomeWallpapers(home, mappings).wallpapers, {
+    desktop: home.wallpapers.desktop,
+    mobile: resolved.wallpapers.mobile,
+  });
+  assert.deepEqual(resolveHomeWallpapers(home, { desktop: {}, mobile: {} }), home);
+});
 
 test('wallpaper clicks reuse a fixed pending candidate and invalidation isolates completion', async () => {
   let calls = 0;

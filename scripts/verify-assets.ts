@@ -2,6 +2,7 @@ import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import home from '../src/data/home.json';
+import { validateWallpaperDisplay } from './prepare-wallpapers';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const assets = [
@@ -30,5 +31,9 @@ for (const entry of built) {
     errors.push(`Unexpected raw font: ${path.relative(root, path.join(entry.parentPath, entry.name))}`);
   }
 }
+const wallpapers = validateWallpaperDisplay({ directories: ['public', 'dist'], warnDuplicates: true });
+for (const warning of wallpapers.warnings) console.warn(`[WARN] ${warning}`);
+errors.push(...wallpapers.errors);
 if (errors.length) throw new Error(errors.join('\n'));
+console.log(`Verified ${wallpapers.originals} wallpaper originals and ${wallpapers.displays} displays in public and dist.`);
 console.log('Homepage assets and built font formats verified.');

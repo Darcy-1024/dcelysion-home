@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -13,7 +15,7 @@ const check = process.argv.includes('--check');
 const args = process.argv.slice(2).filter((arg) => arg !== '--' && arg !== '--check');
 if (args.length > 1 || args[0]?.startsWith('-')) throw new Error('Usage: pnpm sync:blog -- [--check] [blog-source-directory]');
 const requestedSource = path.resolve(args[0] ?? 'F:/DcElysion-blog');
-type Copy = { source: string; destination: string };
+type Copy = { source: string; destination: string; wallpaper: boolean };
 const copies: Copy[] = [];
 
 function inside(root: string, target: string): boolean {
@@ -63,10 +65,10 @@ function httpUrl(value: unknown, label: string, base?: string): string {
   return base ? url.href : text;
 }
 
-function planCopy(source: string, relativeDestination: string): string {
+function planCopy(source: string, relativeDestination: string, wallpaper = false): string {
   const destination = path.resolve(projectRoot, relativeDestination);
   if (!inside(projectRoot, destination)) throw new Error('Output path escapes project directory');
-  copies.push({ source, destination });
+  copies.push({ source, destination, wallpaper });
   return `/${relativeDestination.replace(/^public\//, '')}`;
 }
 
@@ -78,7 +80,20 @@ async function asset(root: string, value: unknown, category: string, label: stri
   if (parts.some((part) => !part || part === '.' || part === '..' || part.includes(':'))) throw new Error(`Unsafe local asset path at ${label}`);
   const source = await sourceFile(root, `${configured.startsWith('/') ? 'public' : 'src'}/${parts.join('/')}`, label);
   const basename = parts.at(-1)!;
-  return planCopy(source, `public/assets/blog/${category}/${basename}`);
+  return planCopy(source, `public/assets/blog/${category}/${basename}`, category === 'DesktopWallpaper' || category === 'MobileWallpaper');
+}
+
+async function existingWallpaperMatches({ source, destination }: Copy): Promise<boolean> {
+  const existing = await readFile(destination).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  if (!existing) return false;
+  const sourceHash = createHash('sha256').update(await readFile(source)).digest('hex');
+  const existingHash = createHash('sha256').update(existing).digest('hex');
+  if (sourceHash !== existingHash) {
+    throw new Error(`Wallpaper SHA-256 conflict at ${path.relative(projectRoot, destination)}: source ${sourceHash}, existing ${existingHash}. Existing original retained.`);
+  }
+  return true;
 }
 
 async function safeOutput(destination: string): Promise<void> {
@@ -176,14 +191,20 @@ async function main() {
     planCopy(await sourceFile(source, `public/${appleIconSrc.slice(1)}`, appleIconLabel), 'public/apple-touch-icon.png');
   }
   const targets = new Map<string, string>();
+  const wallpaperCopies = new Map<string, Copy>();
   for (const copy of copies) {
     const previous = targets.get(copy.destination);
     if (previous && previous !== copy.source) throw new Error(`Asset filename collision: ${copy.destination}`);
     targets.set(copy.destination, copy.source);
+    if (copy.wallpaper) wallpaperCopies.set(copy.destination, copy);
   }
   const output = path.join(projectRoot, 'src/data/home.json');
   const avatarWebp = avatarCopy ? path.join(projectRoot, 'public', avatarUrl.slice(1)) : undefined;
   for (const target of [...targets.keys(), ...(avatarWebp ? [avatarWebp, avatarCopy!.destination] : []), output]) await safeOutput(target);
+  const retainedWallpapers = new Set<string>();
+  for (const [destination, copy] of wallpaperCopies) {
+    if (await existingWallpaperMatches(copy)) retainedWallpapers.add(destination);
+  }
   let avatarBytes: Buffer | undefined;
   if (avatarCopy && avatarWebp) {
     const avatarSource = avatarCopy.source;
@@ -204,6 +225,7 @@ async function main() {
     const added: string[] = [], changed: string[] = [];
     const relative = (file: string) => path.relative(projectRoot, file).split(path.sep).join('/');
     for (const destination of [...targets.keys(), ...generated.keys()].sort()) {
+      if (retainedWallpapers.has(destination)) continue;
       try {
         const existing = await readFile(destination);
         const expected = generated.get(destination) ?? await readFile(targets.get(destination)!);
@@ -227,8 +249,18 @@ async function main() {
     }
   } else {
     for (const [destination, input] of targets) {
+      if (retainedWallpapers.has(destination)) continue;
       await mkdir(path.dirname(destination), { recursive: true });
-      await copyFile(input, destination);
+      const wallpaper = wallpaperCopies.get(destination);
+      if (wallpaper) {
+        await copyFile(input, destination, constants.COPYFILE_EXCL).catch(async (error: NodeJS.ErrnoException) => {
+          if (error.code !== 'EEXIST') throw error;
+          await safeOutput(destination);
+          if (!await existingWallpaperMatches(wallpaper)) throw error;
+        });
+      } else {
+        await copyFile(input, destination);
+      }
     }
     for (const [destination, bytes] of generated) {
       await mkdir(path.dirname(destination), { recursive: true });

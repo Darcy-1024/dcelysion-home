@@ -1,11 +1,13 @@
 ---
 import Home from '../components/Home.svelte';
 import home from '../data/home.json';
+import wallpaperDisplay from '../data/wallpaper-display.json';
 import misansManifest from '../../public/assets/fonts/misans/manifest.json';
 import brands from '@iconify-json/fa7-brands/icons.json';
 import solid from '@iconify-json/fa7-solid/icons.json';
-import type { IconData } from '../lib/home';
+import { resolveHomeWallpapers, type IconData } from '../lib/home';
 import '../styles/global.css';
+const resolvedHome = resolveHomeWallpapers(home, wallpaperDisplay);
 
 const icons: Record<string, IconData> = {};
 for (const link of home.socials) {
@@ -53,7 +55,7 @@ const misansCommonFile = misansManifest.chunks.find((chunk) => chunk.file.starts
     <title>{pageTitle}</title>
   </head>
   <body>
-    <Home client:load data={home} {icons} />
+    <Home client:load data={resolvedHome} {icons} />
     <noscript><p class="noscript-note">天气、音乐、邮箱与随机壁纸需要启用 JavaScript。QQ、B站和博客入口仍可使用。</p></noscript>
   </body>
 </html>
