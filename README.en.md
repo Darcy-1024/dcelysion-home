@@ -50,7 +50,7 @@ On a phone, the homepage switches to wallpapers curated for portrait screens. Ta
   &nbsp;&nbsp;
   <img src="docs/images/music-mobile.webp" alt="Music panel on mobile" width="45%" />
 </p>
-<p align="center"><em>Portrait-curated wallpapers and bottom-drawer playlist on mobile (captured from the live site on 2026-11-17)</em></p>
+<p align="center"><em>Portrait-curated wallpapers and bottom-drawer playlist on mobile</em></p>
 
 ---
 

@@ -19,7 +19,7 @@
 </div>
 
 ![DcElysion 桌面主页](docs/images/home-desktop.webp)
-*打开主页时的全屏动态壁纸与个人卡片*
+*全屏壁纸与个人卡片，深色半透明按钮通往博客*
 
 ---
 
@@ -50,7 +50,7 @@
   &nbsp;&nbsp;
   <img src="docs/images/music-mobile.webp" alt="手机端音乐面板" width="45%" />
 </p>
-<p align="center"><em>专为竖屏挑选的壁纸与底部抽屉式歌单（截图摄于 2026-11-17 在线页面）</em></p>
+<p align="center"><em>专为竖屏挑选的壁纸与底部抽屉式歌单</em></p>
 
 ---
 

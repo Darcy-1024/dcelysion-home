@@ -7,6 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { BLOG_ORIGINS, PROBE_BYTES, PROBE_PATH, PROBE_SHA256 } from '../src/lib/blog-route';
+
 const runFile = promisify(execFile);
 
 /** Explicit snapshot sync; normal builds use the checked-in snapshot only. */
@@ -118,6 +120,13 @@ async function main() {
   if (!sourcePackage.dependencies?.astro && !sourcePackage.devDependencies?.astro) throw new Error('Source is not an Astro blog: missing astro dependency');
   const manifest = await exportManifest(source);
   if (manifest.version !== 1) throw new Error('Expected version === 1');
+  const route = object(manifest.blogRoute, 'blogRoute');
+  const origins = object(route.origins, 'blogRoute.origins');
+  if (origins.cloudflare !== BLOG_ORIGINS.cloudflare || origins.edgeone !== BLOG_ORIGINS.edgeone
+    || route.probeBytes !== PROBE_BYTES || route.probePath !== PROBE_PATH || route.probeSha256 !== PROBE_SHA256) {
+    throw new Error('Blog route mismatch. Check both origins and probe path, length and digest in src/lib/blog-route.ts');
+  }
+  console.log('Blog origins and probe contract match.');
   const music = object(manifest.music, 'music');
   if (music.version !== 1) throw new Error('Expected music.version === 1');
   const profile = object(manifest.profile, 'profile');
