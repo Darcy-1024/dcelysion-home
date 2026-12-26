@@ -42,10 +42,10 @@ corepack pnpm deploy
 corepack pnpm sync:blog -- ..\DcElysion-blog
 ```
 
-脚本只读取博客中明确配置的个人资料、QQ/邮箱/B站、站点地址、随机图片清单、favicon、音乐清单和主题色；不执行博客的配置代码，也不会更改博客。先校验全部输入，再覆盖独立项目中对应资源，不删除旧文件。
+脚本调用所选博客仓库的 `scripts/export-home-sync.ts` 导出资料，并与 `src/lib/blog-route.ts` 比对两个站点域名、探针路径、字节数和摘要。如有差异，同步在写入前停止。使用 `corepack pnpm sync:blog -- --check ..\DcElysion-blog` 可只读检查。常规构建只使用本站快照。
 
 - `src/data/home.json`：可单独维护的资料快照；再次同步保留主页显示名、Logo 和默认动态壁纸，其余博客资料会覆盖。
-- `public/assets/blog/`：56 张已配置随机图片和头像的本地副本；favicon 也来自博客。
+- `public/assets/blog/`：已配置随机图片和头像的本地副本；favicon 也来自博客。
 - 歌单、曲目顺序、封面与音频地址沿用博客，音频仍从现有媒体域加载；不会复制音频文件。
 - 邮箱以 Base64 编码保存并在点击时解码。编码用于避免页面直接展示明文，不是加密或访问控制。
 
