@@ -140,5 +140,9 @@ test('deferred mount waits for probeOnce and respects custom external blogUrl', 
   assert.equal(usesManagedBlogRoute('https://custom.example.com/blog'), false);
   assert.equal(resolveBlogHref('https://blog.dcelysion.cn/', 'cloudflare'), 'https://blog.elysion.moe/');
   assert.equal(resolveBlogHref('https://custom.example.com/blog', 'cloudflare'), 'https://custom.example.com/blog');
+  assert.equal(blogHref('edgeone', '/music/'), 'https://blog.dcelysion.cn/music/');
+  assert.equal(blogHref('cloudflare', 'music/'), 'https://blog.elysion.moe/music/');
+  assert.equal(resolveBlogHref('https://blog.dcelysion.cn/', 'cloudflare', '/music/'), 'https://blog.elysion.moe/music/');
+  assert.equal(resolveBlogHref('https://custom.example.com/blog', 'cloudflare', '/music/'), 'https://custom.example.com/blog/music/');
   unmount();
 });

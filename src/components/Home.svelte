@@ -32,6 +32,7 @@
   let blogRoute = $state<BlogRouteState | undefined>();
   const managedBlogRoute = $derived(usesManagedBlogRoute(data.blogUrl));
   const blogUrl = $derived(resolveBlogHref(data.blogUrl, blogRoute?.source ?? 'edgeone'));
+  const playlistUrl = $derived(resolveBlogHref(data.blogUrl, blogRoute?.source ?? 'edgeone', '/music/'));
   const blogChoice = $derived(blogRoute?.mode === 'manual' ? blogRoute.source : 'auto');
 
   let activePanel = $state<'weather' | 'music' | null>(null);
@@ -689,6 +690,7 @@
           {music}
           {musicLoading}
           {musicError}
+          {playlistUrl}
           bind:showPlaylist
           onEnsurePlayer={() => void ensureMusicPlayer()}
         />

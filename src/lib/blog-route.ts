@@ -30,7 +30,10 @@ interface Dependencies {
 }
 const initialState = (): BlogRouteState => ({ version: BLOG_ROUTE_VERSION, mode: 'auto', source: 'edgeone', automaticSource: 'edgeone', status: 'ready', measured: false });
 const isSource = (value: unknown): value is BlogSource => value === 'cloudflare' || value === 'edgeone';
-export function blogHref(source: BlogSource): string { return `${BLOG_ORIGINS[source]}/`; }
+export function blogHref(source: BlogSource, path = '/'): string {
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return `${BLOG_ORIGINS[source]}${normalized}`;
+}
 export function usesManagedBlogRoute(configuredUrl?: string): boolean {
   if (!configuredUrl?.trim()) return true;
   try {
@@ -40,8 +43,16 @@ export function usesManagedBlogRoute(configuredUrl?: string): boolean {
     return true;
   }
 }
-export function resolveBlogHref(configuredUrl: string | undefined, source: BlogSource): string {
-  return usesManagedBlogRoute(configuredUrl) ? blogHref(source) : configuredUrl!.trim();
+export function resolveBlogHref(configuredUrl: string | undefined, source: BlogSource, path = '/'): string {
+  if (usesManagedBlogRoute(configuredUrl)) return blogHref(source, path);
+  const trimmed = configuredUrl!.trim();
+  if (path === '/' || !path) return trimmed;
+  try {
+    const base = trimmed.endsWith('/') ? trimmed : `${trimmed}/`;
+    return new URL(path.replace(/^\/+/, ''), base).href;
+  } catch {
+    return trimmed;
+  }
 }
 export function chooseBlogSource(cf?: ProbeResult, eo?: ProbeResult): BlogSource {
   if (!eo) return cf ? 'cloudflare' : 'edgeone';

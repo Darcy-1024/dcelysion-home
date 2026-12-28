@@ -9,6 +9,7 @@
     music,
     musicLoading,
     musicError,
+    playlistUrl,
     showPlaylist = $bindable(false),
     onEnsurePlayer,
   }: {
@@ -17,6 +18,7 @@
     music: MusicState | null;
     musicLoading: boolean;
     musicError: string;
+    playlistUrl: string;
     showPlaylist: boolean;
     onEnsurePlayer: () => void;
   } = $props();
@@ -165,7 +167,7 @@
 {#if showPlaylist}
   <div class="playlist" id="playlist">
     <div class="playlist-heading">
-      <span>我的歌单</span>
+      <span>精选曲目</span>
       <span>{tracks.length} 首</span>
     </div>
     {#each tracks as item, index}
@@ -190,4 +192,16 @@
   </div>
 {/if}
 
-<p class="music-note">{modeLabel} · {tracks.length} 首收藏 · 点下播放，听见好心情</p>
+<div class="music-panel-footer">
+  <p class="music-note">{modeLabel} · {tracks.length} 首精选</p>
+  <a
+    class="music-playlist-link"
+    href={playlistUrl}
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="前往博客查看我的歌单（新标签页）"
+  >
+    <span>我的歌单</span>
+    <Icon name="arrow" size={13} />
+  </a>
+</div>
