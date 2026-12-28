@@ -504,24 +504,16 @@ h1 {
   border-radius: 28px;
   font-size: 13px;
   letter-spacing: 0.13em;
-  color: white;
-  font-weight: 600;
   background: linear-gradient(
     135deg,
-    hsl(var(--accent-hue) 32% 29% / 0.86),
-    hsl(var(--accent-hue) 24% 18% / 0.84)
+    hsl(var(--accent-hue) 74% 88% / 0.22),
+    hsl(var(--accent-hue) 66% 78% / 0.12)
   );
   border-color: var(--accent-border);
   box-shadow:
     0 8px 26px hsl(var(--accent-hue) 72% 72% / 0.22),
     0 0 0 1px hsl(var(--accent-hue) 76% 88% / 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.22);
-}
-
-.blog-link:focus-visible {
-  outline: 2px solid white;
-  outline-offset: 3px;
-  box-shadow: 0 0 0 6px #241b32bb;
 }
 
 .blog-link svg {
@@ -1370,8 +1362,8 @@ input[type='range']::-moz-range-thumb {
   .blog-link:hover {
     background: linear-gradient(
       135deg,
-      hsl(var(--accent-hue) 34% 34% / 0.9),
-      hsl(var(--accent-hue) 26% 23% / 0.9)
+      hsl(var(--accent-hue) 78% 90% / 0.32),
+      hsl(var(--accent-hue) 70% 80% / 0.18)
     );
     border-color: hsl(var(--accent-hue) 82% 90% / 0.48);
     box-shadow:
