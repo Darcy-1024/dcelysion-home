@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { slide } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
   import AlbumCover from './AlbumCover.svelte';
   import Icon from './Icon.svelte';
   import type { MusicPlayer, MusicState, Track } from '../lib/music';
@@ -10,6 +12,7 @@
     musicLoading,
     musicError,
     playlistUrl,
+    reducedMotion = false,
     showPlaylist = $bindable(false),
     onEnsurePlayer,
   }: {
@@ -19,6 +22,7 @@
     musicLoading: boolean;
     musicError: string;
     playlistUrl: string;
+    reducedMotion?: boolean;
     showPlaylist: boolean;
     onEnsurePlayer: () => void;
   } = $props();
@@ -57,13 +61,9 @@
 
 <div class="now-playing">
   {#key track?.cover}
-    <AlbumCover src={track?.cover} alt={track ? `${track.name} 封面` : '专辑封面'} />
+    <AlbumCover src={track?.cover} alt={track ? `${track.name} 封面` : '专辑封面'} playing={Boolean(music?.playing)} />
   {/key}
   <div class="track-meta">
-    <span class="track-status">
-      <i class:active={music?.playing}></i>
-      {music?.loading ? '加载中' : music?.playing ? '正在播放' : '等待播放'}
-    </span>
     <h3>{track?.name ?? '暂无歌曲'}</h3>
     <p>{track?.artist}</p>
   </div>
@@ -165,35 +165,32 @@
 </div>
 
 {#if showPlaylist}
-  <div class="playlist" id="playlist">
-    <div class="playlist-heading">
-      <span>精选曲目</span>
-      <span>{tracks.length} 首</span>
+  <div class="playlist" id="playlist" transition:slide={{ duration: reducedMotion ? 0 : 280, easing: cubicOut }}>
+    <div class="playlist-scroll">
+      {#each tracks as item, index}
+        <button
+          class="playlist-track"
+          type="button"
+          class:selected={music?.index === index}
+          disabled={!player}
+          aria-busy={musicLoading}
+          onclick={() => player?.select(index)}
+          aria-label={`播放 ${item.name}`}
+          aria-current={music?.index === index ? 'true' : undefined}
+        >
+          <span class="track-number">{String(index + 1).padStart(2, '0')}</span>
+          <span>
+            <strong>{item.name}</strong>
+            <small>{item.artist}</small>
+          </span>
+          {#if music?.index === index}<Icon name="music" size={15} />{/if}
+        </button>
+      {/each}
     </div>
-    {#each tracks as item, index}
-      <button
-        class="playlist-track"
-        type="button"
-        class:selected={music?.index === index}
-        disabled={!player}
-        aria-busy={musicLoading}
-        onclick={() => player?.select(index)}
-        aria-label={`播放 ${item.name}`}
-        aria-current={music?.index === index ? 'true' : undefined}
-      >
-        <span class="track-number">{String(index + 1).padStart(2, '0')}</span>
-        <span>
-          <strong>{item.name}</strong>
-          <small>{item.artist}</small>
-        </span>
-        {#if music?.index === index}<Icon name="music" size={15} />{/if}
-      </button>
-    {/each}
   </div>
 {/if}
 
 <div class="music-panel-footer">
-  <p class="music-note">{modeLabel} · {tracks.length} 首精选</p>
   <a
     class="music-playlist-link"
     href={playlistUrl}
@@ -201,7 +198,7 @@
     rel="noopener noreferrer"
     aria-label="前往博客查看我的歌单（新标签页）"
   >
-    <span>我的歌单</span>
+    <span>更多歌单</span>
     <Icon name="arrow" size={13} />
   </a>
 </div>

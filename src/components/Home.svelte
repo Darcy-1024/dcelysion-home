@@ -16,6 +16,7 @@
     type Weather,
   } from '../lib/weather';
   import type { MusicPlayer, MusicState } from '../lib/music';
+  import type { SakuraHandle } from '../lib/sakura';
   import { afterLoadIdle, backgroundAllowed, WallpaperCandidate, attachVideo } from '../lib/media';
   import { GreetingClock, type Greeting } from '../lib/greeting';
   import { splitBio } from '../lib/text';
@@ -41,6 +42,9 @@
   let returnFocus: HTMLElement | null = null;
   let reducedMotion = $state(false);
   let typedBio = $state(data.profile.bio);
+  let bioRevealed = $state(true);
+  let immersive = $state(false);
+  let sakuraHandle = $state<SakuraHandle | undefined>();
   let currentWallpaper = $state(data.defaultWallpaper.desktop.poster);
   let defaultWallpaperActive = $state(true);
   let mobileWallpaper = $state(false);
@@ -81,8 +85,17 @@
   let music = $state<MusicState | null>(null);
   let showPlaylist = $state(false);
   const track = $derived(music?.track ?? data.tracks[0]);
+  const weatherMood = $derived(
+    weather
+      ? weatherIcon(weather.description).replace('weather-', '')
+      : undefined,
+  );
 
   const waitingForVideo = $derived(defaultWallpaperActive && !videoFailed && !reducedMotion && !videoPlaying);
+
+  $effect(() => {
+    sakuraHandle?.setPaused(immersive);
+  });
 
   // A slow video must not indefinitely block route selection. Music is always available on demand.
   $effect(() => {
@@ -178,28 +191,57 @@
     void tick().then(() => returnFocus?.focus());
   }
 
+  function toggleImmersive() {
+    if (activePanel) return;
+    immersive = !immersive;
+  }
+
+  function exitImmersive() {
+    immersive = false;
+  }
+
   function handleKeydown(event: KeyboardEvent) {
-    if (!activePanel) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closePanel();
-    }
-    if (event.key === 'Tab' && panelElement) {
-      const focusable = Array.from(
-        panelElement.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), a[href], [tabindex="0"]'),
-      );
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!panelElement.contains(document.activeElement)) {
+    if (activePanel) {
+      if (event.key === 'Escape') {
         event.preventDefault();
-        (event.shiftKey ? last : first)?.focus();
-      } else if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last?.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first?.focus();
+        closePanel();
       }
+      if (event.key === 'Tab' && panelElement) {
+        const focusable = Array.from(
+          panelElement.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), a[href], [tabindex="0"]'),
+        );
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (!panelElement.contains(document.activeElement)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        } else if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
+      return;
+    }
+    if (event.key === 'Escape' && immersive) {
+      event.preventDefault();
+      exitImmersive();
+      return;
+    }
+    if (
+      (event.key === 'h' || event.key === 'H') &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.isComposing
+    ) {
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
+      event.preventDefault();
+      toggleImmersive();
     }
   }
 
@@ -304,37 +346,88 @@
     }, { autoProbe: false });
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const mobile = window.matchMedia('(max-width: 640px)');
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
     reducedMotion = motion.matches;
     let typeTimer: ReturnType<typeof setTimeout> | undefined;
     const letters = splitBio(data.profile.bio);
+    // One-time poetic reveal; replays cleanly when prefers-reduced-motion toggles off.
     const startTyping = () => {
       clearTimeout(typeTimer);
       if (reducedMotion || !letters.length) {
         typedBio = data.profile.bio;
+        bioRevealed = true;
         return;
       }
       let index = 0;
-      let deleting = false;
       typedBio = '';
+      bioRevealed = false;
       const step = () => {
-        index += deleting ? -1 : 1;
+        index += 1;
         typedBio = letters.slice(0, index).join('');
-        let delay = deleting ? 50 : 150;
-        if (index === letters.length) {
-          deleting = true;
-          delay = 8000;
-        } else if (index === 0) {
-          deleting = false;
-          delay = 150;
+        if (index >= letters.length) {
+          bioRevealed = true;
+          return;
         }
+        const ch = letters[index - 1];
+        const delay = /[，。、,.]/.test(ch) ? 260 : 95;
         typeTimer = setTimeout(step, delay);
       };
-      typeTimer = setTimeout(step, 150);
+      typeTimer = setTimeout(step, 320);
     };
     startTyping();
+    let parallaxFrame = 0;
+    let targetPx = 0;
+    let targetPy = 0;
+    const resetParallax = () => {
+      if (parallaxFrame) {
+        cancelAnimationFrame(parallaxFrame);
+        parallaxFrame = 0;
+      }
+      targetPx = 0;
+      targetPy = 0;
+      homeElement?.style.setProperty('--parallax-x', '0');
+      homeElement?.style.setProperty('--parallax-y', '0');
+    };
+    const applyParallax = () => {
+      parallaxFrame = 0;
+      if (!homeElement || reducedMotion || !finePointer.matches) return;
+      homeElement.style.setProperty('--parallax-x', targetPx.toFixed(4));
+      homeElement.style.setProperty('--parallax-y', targetPy.toFixed(4));
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (reducedMotion || !finePointer.matches || event.pointerType !== 'mouse') return;
+      const nx = Math.max(-1, Math.min(1, (event.clientX / Math.max(1, window.innerWidth) - 0.5) * 2));
+      const ny = Math.max(-1, Math.min(1, (event.clientY / Math.max(1, window.innerHeight) - 0.5) * 2));
+      targetPx = nx;
+      targetPy = ny;
+      if (!parallaxFrame) parallaxFrame = requestAnimationFrame(applyParallax);
+    };
+    const onPointerLeave = () => {
+      targetPx = 0;
+      targetPy = 0;
+      if (!parallaxFrame) parallaxFrame = requestAnimationFrame(applyParallax);
+    };
+    let sakuraVersion = 0;
+    const syncSakura = () => {
+      const version = ++sakuraVersion;
+      if (reducedMotion) {
+        sakuraHandle?.stop();
+        sakuraHandle = undefined;
+        return;
+      }
+      if (sakuraHandle) return;
+      void import('../lib/sakura').then(({ startSakura }) => {
+        if (!alive || reducedMotion || version !== sakuraVersion || sakuraHandle) return;
+        sakuraHandle = startSakura();
+        if (immersive) sakuraHandle.setPaused(true);
+      });
+    };
+    syncSakura();
     const onMotion = () => {
       reducedMotion = motion.matches;
+      if (reducedMotion) resetParallax();
       if (!pageVisible) videoStarted = false;
+      syncSakura();
       startTyping();
     };
     const setWallpapers = () => {
@@ -400,6 +493,8 @@
     syncScrollProgress();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('pointerleave', onPointerLeave);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
@@ -412,9 +507,15 @@
       clearTimeout(blogSettleTimer);
       clearTimeout(socialNoticeTimer);
       cancelAnimationFrame(scrollFrame);
+      cancelAnimationFrame(parallaxFrame);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
+      window.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerleave', onPointerLeave);
       unsubscribeMusic();
+      sakuraVersion++;
+      sakuraHandle?.stop();
+      sakuraHandle = undefined;
       player?.suspendBackground();
       cancelMusicIdle();
       wallpaperCandidate.clear();
@@ -428,7 +529,13 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="home" bind:this={homeElement} style={`--accent-hue: ${data.accentHue}`}>
+<div
+  class="home"
+  class:is-custom-wallpaper={!defaultWallpaperActive}
+  class:is-immersive={immersive}
+  bind:this={homeElement}
+  style={`--accent-hue: ${data.accentHue}`}
+>
   <div class="wallpaper" aria-hidden="true">
     {#if previousWallpaper}<img class="wallpaper-image" src={previousWallpaper} alt="" />{/if}
     {#if defaultWallpaperActive}
@@ -462,7 +569,7 @@
     <div class="wallpaper-shade"></div>
   </div>
 
-  <div class="home-surface" inert={activePanel !== null}>
+  <div class="home-surface" inert={activePanel !== null || immersive}>
     <header class="topbar">
       <a
         class="wordmark"
@@ -477,6 +584,7 @@
       <button
         class="weather-trigger glass"
         type="button"
+        data-weather-mood={weatherMood}
         onclick={(event) => openPanel('weather', event)}
         aria-haspopup="dialog"
         aria-expanded={activePanel === 'weather'}
@@ -518,13 +626,28 @@
         <span class="sr-only">{data.profile.bio}</span>
         <span aria-hidden="true" class="bio-stage">
           <span class="bio-placeholder">{data.profile.bio}</span>
-          <span class="bio-text">{typedBio}<span class:typing={!reducedMotion} class="typing-caret"></span></span>
+          <span class="bio-text">{typedBio}<span class:typing={!reducedMotion && !bioRevealed} class:settled={!reducedMotion && bioRevealed} class="typing-caret"></span></span>
         </span>
       </p>
 
       <div class="identity-divider" aria-hidden="true"><span></span><i></i><span></span></div>
 
       <div class="identity-actions">
+        <!-- BLOG_ENTRY_START：入口与线路控件同步启用，开关位于 lib/blog-route.ts。 -->
+        <a class="blog-link glass" href={blogUrl} target="_blank" rel="noopener noreferrer">
+          <span>进入博客</span><Icon name="arrow" size={18} />
+        </a>
+        <div class="blog-route-controls" role="group" aria-label="博客线路" hidden>
+          <button type="button" aria-pressed={blogChoice === 'auto'} onclick={() => blogRouter?.select('auto')}>自动</button>
+          <button type="button" aria-pressed={blogChoice === 'cloudflare'} onclick={() => blogRouter?.select('cloudflare')}>Cloudflare</button>
+          <button type="button" aria-pressed={blogChoice === 'edgeone'} onclick={() => blogRouter?.select('edgeone')}>EdgeOne</button>
+          <button type="button" onclick={() => void blogRouter?.retest()}>重新测速</button>
+          <span role="status">
+            {blogRoute?.status === 'pending' ? '正在选择线路' : blogRoute?.source === 'cloudflare' ? '当前线路：Cloudflare' : '当前线路：EdgeOne'}
+          </span>
+        </div>
+        <!-- BLOG_ENTRY_END -->
+
         <div class="socials-group">
           <nav class="socials" aria-label="社交链接">
             {#each data.socials as social}
@@ -540,8 +663,8 @@
                 {#if icons[social.icon]}
                   <svg
                     aria-hidden="true"
-                    width="21"
-                    height="21"
+                    width="20"
+                    height="20"
                     viewBox={`0 0 ${icons[social.icon].width} ${icons[social.icon].height}`}
                     fill="currentColor"
                   >
@@ -555,21 +678,6 @@
             <p class="social-notice" role="status" transition:fade={{ duration: reducedMotion ? 0 : 140 }}>{socialNotice}</p>
           {/if}
         </div>
-
-        <!-- BLOG_ENTRY_START：入口与线路控件同步启用，开关位于 lib/blog-route.ts。 -->
-        <a class="blog-link glass" href={blogUrl} target="_blank" rel="noopener noreferrer">
-          <span>进入博客</span><Icon name="arrow" size={19} />
-        </a>
-        <div class="blog-route-controls" role="group" aria-label="博客线路" hidden>
-          <button type="button" aria-pressed={blogChoice === 'auto'} onclick={() => blogRouter?.select('auto')}>自动</button>
-          <button type="button" aria-pressed={blogChoice === 'cloudflare'} onclick={() => blogRouter?.select('cloudflare')}>Cloudflare</button>
-          <button type="button" aria-pressed={blogChoice === 'edgeone'} onclick={() => blogRouter?.select('edgeone')}>EdgeOne</button>
-          <button type="button" onclick={() => void blogRouter?.retest()}>重新测速</button>
-          <span role="status">
-            {blogRoute?.status === 'pending' ? '正在选择线路' : blogRoute?.source === 'cloudflare' ? '当前线路：Cloudflare' : '当前线路：EdgeOne'}
-          </span>
-        </div>
-        <!-- BLOG_ENTRY_END -->
       </div>
     </main>
 
@@ -582,10 +690,20 @@
             onclick={changeWallpaper}
             disabled={wallpaperBusy}
             aria-busy={wallpaperBusy}
-            aria-label="换一张壁纸"
+            aria-label="随机壁纸"
           >
-            <span class:spinning={wallpaperBusy}><Icon name="shuffle" size={19} /></span>
-            <span>{wallpaperBusy ? '加载壁纸' : '换一张壁纸'}</span>
+            <span class:spinning={wallpaperBusy}><Icon name="shuffle" size={18} /></span>
+            <span>{wallpaperBusy ? '加载壁纸' : '随机壁纸'}</span>
+          </button>
+          <button
+            class="wallpaper-immerse glass"
+            type="button"
+            onclick={toggleImmersive}
+            aria-label="沉浸赏图（隐藏界面，快捷键 H）"
+            title="沉浸赏图（H）"
+          >
+            <Icon name="eye" size={17} />
+            <span>沉浸赏图</span>
           </button>
           {#if !defaultWallpaperActive}
             <button
@@ -629,7 +747,7 @@
     </footer>
   </div>
 
-  <div class="icp-footer" inert={activePanel !== null}>
+  <div class="icp-footer" inert={activePanel !== null || immersive}>
     <a class="icp-record" href="https://icp.gov.moe/elysion1024.html" target="_blank" rel="noopener noreferrer">萌ICP备Elysion1024</a>
     {#if showCnBeian}
       <a class="icp-record icp-record-cn" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">粤ICP备2026151958号-1</a>
@@ -638,6 +756,28 @@
       </a>
     {/if}
   </div>
+
+  {#if immersive}
+    <button
+      class="immersive-backdrop"
+      type="button"
+      onclick={exitImmersive}
+      tabindex="-1"
+      aria-label="退出沉浸赏图"
+      transition:fade={{ duration: reducedMotion ? 0 : 200 }}
+    ></button>
+    <button
+      class="immersive-exit glass"
+      type="button"
+      onclick={exitImmersive}
+      aria-label="退出沉浸赏图（快捷键 H 或 Esc）"
+      transition:fade={{ duration: reducedMotion ? 0 : 240 }}
+    >
+      <Icon name="eye-off" size={15} />
+      <span>退出沉浸</span>
+      <kbd>H</kbd>
+    </button>
+  {/if}
 
   {#if activePanel}
     <button
@@ -652,6 +792,7 @@
       class="panel glass"
       class:weather-panel={activePanel === 'weather'}
       class:music-panel={activePanel === 'music'}
+      data-weather-mood={activePanel === 'weather' ? weatherMood : undefined}
       id="home-panel"
       role="dialog"
       aria-modal="true"
@@ -659,15 +800,12 @@
       tabindex="-1"
       bind:this={panelElement}
       transition:fly={{
-        y: mobileWallpaper ? 20 : activePanel === 'weather' ? -10 : 10,
-        duration: reducedMotion ? 0 : 180,
+        y: mobileWallpaper ? 24 : activePanel === 'weather' ? -12 : 12,
+        duration: reducedMotion ? 0 : 220,
       }}
     >
       <div class="panel-heading">
-        <div>
-          <p class="panel-eyebrow">{activePanel === 'weather' ? 'A LITTLE FORECAST' : 'SOUNDTRACK OF THE MOMENT'}</p>
-          <h2 id="panel-title">{activePanel === 'weather' ? '此刻的天气' : '音乐时光'}</h2>
-        </div>
+        <h2 id="panel-title">{activePanel === 'weather' ? '天气' : '音乐'}</h2>
         <button class="icon-button close-button" type="button" onclick={closePanel} aria-label="关闭面板">
           <Icon name="close" />
         </button>
@@ -691,6 +829,7 @@
           {musicLoading}
           {musicError}
           {playlistUrl}
+          {reducedMotion}
           bind:showPlaylist
           onEnsurePlayer={() => void ensureMusicPlayer()}
         />

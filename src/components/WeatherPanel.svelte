@@ -40,11 +40,13 @@
     </div>
     <div class="temperature-row">
       <div class="weather-current">
-        <span class="temperature">{weather.temperature}<sup>°</sup></span>
-        <p class="weather-description">{weather.description}</p>
+        <div class="temperature-line">
+          <span class="temperature">{weather.temperature}<sup>°</sup></span>
+          <span class="weather-badge">{weather.description}</span>
+        </div>
       </div>
       <span class="weather-large-icon" aria-hidden="true">
-        <Icon name={weatherIcon(weather.description)} size={52} />
+        <Icon name={weatherIcon(weather.description)} size={54} />
       </span>
     </div>
     <div class="weather-details">
@@ -82,17 +84,16 @@
     if (cityInput.trim()) onLoadWeather(cityInput.trim());
   }}
 >
-  <label for="weather-city">切换城市</label>
+  <label class="sr-only" for="weather-city">切换城市</label>
   <div class="city-input-row">
-    <input id="weather-city" bind:value={cityInput} placeholder="输入城市，如：广州" maxlength="60" autocomplete="off" required />
+    <input id="weather-city" bind:value={cityInput} placeholder="切换城市，如：广州" maxlength="60" autocomplete="off" required />
     <button class="city-submit" type="submit" disabled={weatherBusy} aria-busy={weatherBusy}>查询</button>
   </div>
 </form>
 
 <div class="weather-panel-footer">
   <button class="text-button" type="button" onclick={() => onLoadWeather('', true)} disabled={weatherBusy} aria-busy={weatherBusy}>
-    <Icon name="pin" size={14} />恢复自动定位
+    <Icon name="pin" size={14} />自动定位
   </button>
-  <a href="https://uapis.cn" target="_blank" rel="noopener noreferrer">天气数据 · UAPI</a>
+  <a href="https://uapis.cn" target="_blank" rel="noopener noreferrer">UAPI</a>
 </div>
-<p class="location-note">按网络出口估算城市，可能与实际位置不同。</p>
