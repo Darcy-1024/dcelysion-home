@@ -1,12 +1,13 @@
 // This switch is deliberately independent of media routing and entry visibility.
 export const BLOG_ROUTE_ENABLED = true;
 export const BLOG_ROUTE_KEY = 'dcelysion.blog-route.v1';
-export const BLOG_ROUTE_VERSION = 'probe-v1-32k-policy-v2';
+export const BLOG_ROUTE_VERSION = 'probe-v1-32k-policy-v3';
 export const BLOG_ORIGINS = {
   cloudflare: 'https://blog.elysion.moe',
   edgeone: 'https://blog.dcelysion.cn',
 } as const;
 export const PROBE_PATH = '/__route/probe-v1.bin';
+export const VERSION_PATH = '/__route/version.json';
 export const PROBE_BYTES = 32768;
 export const PROBE_SHA256 = '9ab5674dfb044ce308d393fc756a895a5808b8651dc9b5c6c506886369559d26';
 export type BlogSource = keyof typeof BLOG_ORIGINS;
@@ -20,6 +21,8 @@ export interface BlogRouteState {
   measured: boolean;
 }
 export interface ProbeResult { source: BlogSource; elapsed: number }
+interface BlogVersion { sourceRevision: string; publicTreeSha256: string }
+const VERSION_BYTES_LIMIT = 8192;
 interface Dependencies {
   fetch: typeof fetch;
   now: () => number;
@@ -75,15 +78,21 @@ function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
     promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
   });
 }
+function fetchRoute(deps: Dependencies, source: BlogSource, path: string, signal: AbortSignal) {
+  return abortable(deps.fetch(`${BLOG_ORIGINS[source]}${path}`, {
+    method: 'GET', credentials: 'omit', redirect: 'error', cache: 'no-store', signal,
+  }), signal);
+}
+function contentType(response: Response) {
+  return response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+}
 async function probe(source: BlogSource, controller: AbortController, started: number, deadline: number, deps: Dependencies, bodyDone: () => void): Promise<ProbeResult> {
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   let complete = false;
   try {
-    const response = await abortable(deps.fetch(`${BLOG_ORIGINS[source]}${PROBE_PATH}`, {
-      method: 'GET', credentials: 'omit', redirect: 'error', cache: 'no-store', signal: controller.signal,
-    }), controller.signal);
+    const response = await fetchRoute(deps, source, PROBE_PATH, controller.signal);
     reader = response.body?.getReader();
-    if (response.status !== 200 || response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/octet-stream') throw new Error('Invalid probe response');
+    if (response.status !== 200 || contentType(response) !== 'application/octet-stream') throw new Error('Invalid probe response');
     const length = response.headers.get('content-length');
     const encoding = response.headers.get('content-encoding');
     if ((length !== null && length !== String(PROBE_BYTES)) || (encoding && encoding.toLowerCase() !== 'identity') || !response.body) throw new Error('Invalid probe body');
@@ -106,6 +115,42 @@ async function probe(source: BlogSource, controller: AbortController, started: n
     bodyDone();
     if (!complete) { controller.abort(); void reader?.cancel().catch(() => {}); }
     else reader?.releaseLock();
+  }
+}
+
+async function readVersion(source: BlogSource, controller: AbortController, deps: Dependencies): Promise<BlogVersion | 'invalid' | undefined> {
+  const response = await fetchRoute(deps, source, VERSION_PATH, controller.signal);
+  if (response.status !== 200) {
+    void response.body?.cancel().catch(() => {});
+    return response.status === 404 || response.status >= 500 ? undefined : 'invalid';
+  }
+  if (contentType(response) !== 'application/json' || Number(response.headers.get('content-length')) > VERSION_BYTES_LIMIT) {
+    void response.body?.cancel().catch(() => {});
+    return 'invalid';
+  }
+  const reader = response.body?.getReader();
+  if (!reader) return 'invalid';
+  const bytes = new Uint8Array(VERSION_BYTES_LIMIT);
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await abortable(reader.read(), controller.signal);
+      if (done) break;
+      if (size + value.byteLength > bytes.length) return 'invalid';
+      bytes.set(value, size);
+      size += value.byteLength;
+    }
+    const version = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size)));
+    if (version?.schema !== 1 || version.deploymentEligible !== true || version.buildProvenance !== 'github-actions'
+      || typeof version.sourceRevision !== 'string' || !/^[a-f0-9]{40}$/.test(version.sourceRevision)
+      || version.releaseId !== `blog-${version.sourceRevision}`
+      || typeof version.publicTreeSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(version.publicTreeSha256)
+      || version.probe?.path !== PROBE_PATH || version.probe.bytes !== PROBE_BYTES || version.probe.sha256 !== PROBE_SHA256) return 'invalid';
+    return { sourceRevision: version.sourceRevision, publicTreeSha256: version.publicTreeSha256 };
+  } catch {
+    return 'invalid';
+  } finally {
+    void reader.cancel().catch(() => {});
   }
 }
 
@@ -176,32 +221,52 @@ export class BlogRouter {
     this.state = { ...initialState(), status: 'pending' }; this.save();
     const started = this.deps.now(), deadline = started + this.deps.timeoutMs;
     const pending = new Set<AbortController>();
-    const controllers = [new AbortController(), new AbortController()];
-    controllers.forEach(controller => pending.add(controller));
+    const controllers = new Set<AbortController>();
     let finish!: () => void;
     const stopped = new Promise<void>(resolve => { finish = resolve; });
     let closed = false;
-    const results: (ProbeResult | undefined)[] = [undefined, undefined];
+    const probes: Partial<Record<BlogSource, ProbeResult>> = {};
+    const versions: Partial<Record<BlogSource, BlogVersion | 'invalid'>> = {};
     const timer = setTimeout(() => { closed = true; for (const controller of pending) controller.abort(); finish(); }, this.deps.timeoutMs);
     this.cancelRound = () => { closed = true; clearTimeout(timer); controllers.forEach(controller => controller.abort()); finish(); };
-    const tasks = controllers.map((controller, index) => probe(index === 0 ? 'cloudflare' : 'edgeone', controller, started, deadline, this.deps, () => pending.delete(controller)).then(result => {
-      if (!closed && this.deps.now() <= deadline) results[index] = result;
-    }, () => {}));
+    const run = <T>(request: (controller: AbortController, bodyDone: () => void) => Promise<T>, accept: (result: T) => void) => {
+      const controller = new AbortController();
+      controllers.add(controller);
+      pending.add(controller);
+      const bodyDone = () => pending.delete(controller);
+      return request(controller, bodyDone).then(result => {
+        if (!closed && this.deps.now() <= deadline) accept(result);
+      }, () => {}).finally(bodyDone);
+    };
+    const sources = ['cloudflare', 'edgeone'] as const;
+    const tasks = sources.map(source => run(
+      (controller, bodyDone) => probe(source, controller, started, deadline, this.deps, bodyDone),
+      result => { probes[source] = result; },
+    ));
+    tasks.push(...sources.map(source => run(
+      controller => readVersion(source, controller, this.deps),
+      result => { versions[source] = result; },
+    )));
     await Promise.race([Promise.all(tasks), stopped]);
     closed = true;
     clearTimeout(timer);
     if (generation !== this.generation) return;
     this.cancelRound = undefined;
-    const [cf, eo] = results;
-    const source = chooseBlogSource(cf, eo);
-    if (!cf && !eo && !this.retried) {
+    const { cloudflare: cf, edgeone: eo } = probes;
+    const { cloudflare: cfVersion, edgeone: eoVersion } = versions;
+    const sameRelease = typeof cfVersion === 'object' && typeof eoVersion === 'object'
+      && cfVersion.sourceRevision === eoVersion.sourceRevision && cfVersion.publicTreeSha256 === eoVersion.publicTreeSha256;
+    const canonicalUnavailable = !eo && eoVersion === undefined;
+    const eligibleCf = typeof cfVersion === 'object' && (sameRelease || canonicalUnavailable) ? cf : undefined;
+    const source = chooseBlogSource(eligibleCf, eo);
+    if (!eligibleCf && !eo && !this.retried) {
       this.scheduled = setTimeout(() => {
         this.scheduled = undefined;
         this.retried = true;
         void this.retest();
       }, this.deps.retryDelayMs);
     }
-    this.state = { ...initialState(), source, automaticSource: source, measured: !!(cf || eo) }; this.save();
+    this.state = { ...initialState(), source, automaticSource: source, measured: !!(eligibleCf || eo) }; this.save();
   }
 }
 let clientRouter: BlogRouter | undefined;

@@ -23,9 +23,11 @@ import data from ${JSON.stringify(resolve(root, 'src/data/home.json'))};
 import ${JSON.stringify(resolve(root, 'src/styles/global.css'))};
 const originalFetch = globalThis.fetch;
 globalThis.fetch = (input, options) => {
- const url = String(input);
- if (url === 'https://blog.elysion.moe/__route/probe-v1.bin') return originalFetch('http://127.0.0.1:4391/__route/probe-v1.bin', options);
- if (url === 'https://blog.dcelysion.cn/__route/probe-v1.bin') return originalFetch('http://127.0.0.1:4392/__route/probe-v1.bin', options);
+ const url = new URL(String(input), location.href);
+ if (['/__route/probe-v1.bin', '/__route/version.json'].includes(url.pathname)) {
+   if (url.origin === 'https://blog.elysion.moe') return originalFetch('http://127.0.0.1:4391' + url.pathname, options);
+   if (url.origin === 'https://blog.dcelysion.cn') return originalFetch('http://127.0.0.1:4392' + url.pathname, options);
+ }
  return originalFetch(input, options);
 };
 mount(Home, { target: document.getElementById('app'), props: { data, icons: {} } });`;
@@ -44,7 +46,15 @@ await esbuild.build({
   } }],
 });
 const probe = Buffer.concat(Array.from({ length: 1024 }, (_, counter) => createHash('sha256').update(`dcelysion.blog-route.probe-v1:${counter}`).digest()));
-let cfRequests = 0, eoRequests = 0, cors = true;
+const probePath = '/__route/probe-v1.bin';
+const versionPath = '/__route/version.json';
+const revision = 'a'.repeat(40);
+const releaseVersion = (sourceRevision = revision) => JSON.stringify({
+  schema: 1, sourceRevision, releaseId: `blog-${sourceRevision}`, publicTreeSha256: 'b'.repeat(64),
+  deploymentEligible: true, buildProvenance: 'github-actions',
+  probe: { path: probePath, bytes: probe.length, sha256: createHash('sha256').update(probe).digest('hex') },
+});
+let cfRequests = 0, eoRequests = 0, cors = true, alternateRevision = revision;
 const servers = [];
 const serve = async (port, handler) => { const server = createServer(handler); servers.push(server); await new Promise(resolve => server.listen(port, '127.0.0.1', resolve)); };
 await serve(4390, async (req, res) => {
@@ -60,16 +70,19 @@ await serve(4390, async (req, res) => {
 });
 for (const [port, delay] of [[4391, 300], [4392, 650]]) await serve(port, (req, res) => {
   if (port === 4391) cfRequests++; else eoRequests++;
-  assert.equal(req.url, '/__route/probe-v1.bin');
+  assert.ok([probePath, versionPath].includes(req.url));
   assert.equal(req.headers.origin, 'http://127.0.0.1:4390');
   assert.equal(req.headers.cookie, undefined);
+  const isProbe = req.url === probePath;
+  const body = isProbe ? probe : releaseVersion(port === 4391 ? alternateRevision : revision);
   setTimeout(() => {
-    res.setHeader('Content-Type', 'application/octet-stream'); res.setHeader('Content-Length', probe.length);
+    res.setHeader('Content-Type', isProbe ? 'application/octet-stream' : 'application/json');
+    res.setHeader('Content-Length', Buffer.byteLength(body));
     res.setHeader('Cache-Control', 'no-store, no-transform');
     if (cors) res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Encoding');
-    res.end(probe);
-  }, delay);
+    res.end(body);
+  }, isProbe ? delay : 0);
 });
 let browser;
 const evidence = [];
@@ -104,14 +117,14 @@ try {
   }
   evidence.push('早点击默认 EdgeOne 规范域；普通 target=_blank 锚点立即打开');
   await page.waitForFunction(() => document.querySelector('a.blog-link')?.getAttribute('href') === 'https://blog.elysion.moe/');
-  assert.equal(cfRequests, 1); assert.equal(eoRequests, 1);
-  evidence.push('两个本地不同 origin 真实 CORS 读取和 SHA-256 校验，CF 优势达到阈值后更新 href');
+  assert.equal(cfRequests, 2); assert.equal(eoRequests, 2);
+  evidence.push('两个本地不同 origin 真实 CORS 读取，探针 SHA-256 与版本契约通过且同版时按阈值更新 href');
   await page.getByRole('button', { name: 'EdgeOne', exact: true }).click();
   assert.equal(await anchor.getAttribute('href'), 'https://blog.dcelysion.cn/');
   assert.equal(await page.getByRole('button', { name: 'EdgeOne', exact: true }).getAttribute('aria-pressed'), 'true');
   await page.getByRole('button', { name: '自动', exact: true }).click();
   assert.equal(await anchor.getAttribute('href'), 'https://blog.elysion.moe/');
-  assert.equal(cfRequests, 1); assert.equal(eoRequests, 1);
+  assert.equal(cfRequests, 2); assert.equal(eoRequests, 2);
   const keyboardPopup = page.waitForEvent('popup'); await anchor.focus(); await page.keyboard.press('Enter');
   const keyboardTab = await keyboardPopup; await keyboardTab.waitForLoadState(); assert.equal(keyboardTab.url(), 'https://blog.elysion.moe/'); await keyboardTab.close();
   // Chromium can start a native background-tab navigation before Playwright can route it.
@@ -138,8 +151,14 @@ try {
   assert.equal(await anchor.getAttribute('href'), 'https://blog.dcelysion.cn/');
   await page.reload(); await anchor.waitFor(); await page.waitForTimeout(100);
   assert.equal(await anchor.getAttribute('href'), 'https://blog.dcelysion.cn/');
-  assert.ok(cfRequests <= 2 && eoRequests <= 2);
+  assert.ok(cfRequests <= 4 && eoRequests <= 4);
   evidence.push('显式重测期间手动选择保持优先，刷新复用手动结果');
+  alternateRevision = 'c'.repeat(40);
+  await page.evaluate(() => sessionStorage.clear()); await page.reload(); await anchor.waitFor();
+  await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('dcelysion.blog-route.v1') || '{}').measured === true);
+  assert.equal(await anchor.getAttribute('href'), 'https://blog.dcelysion.cn/');
+  evidence.push('海外站版本与规范域不同，即使探针更快也保持规范域');
+  alternateRevision = revision;
   // Browser must reject missing CORS; no no-cors or synthetic success.
   cors = false;
   await page.evaluate(() => sessionStorage.clear()); await page.reload(); await anchor.waitFor();
@@ -147,7 +166,7 @@ try {
   assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('dcelysion.blog-route.v1')).measured), false);
   assert.equal(await anchor.getAttribute('href'), 'https://blog.dcelysion.cn/');
   evidence.push('撤掉本地 CORS 头后浏览器双失败降级 EdgeOne 规范域');
-  const production = await context.newPage(); const productionProbes = [];
+  const production = await context.newPage(); const productionRequests = [];
   const fontResponses = [];
   production.on('response', response => {
     if (new URL(response.url()).pathname.endsWith('.woff2')) fontResponses.push(response.body().then(body => ({ url: response.url(), status: response.status(), bytes: body.length })));
@@ -155,8 +174,9 @@ try {
   production.on('pageerror', error => errors.push(error.message));
   await production.route('https://**/*', async route => {
     const url = new URL(route.request().url());
-    if (['blog.dcelysion.cn', 'blog.elysion.moe'].includes(url.hostname) && url.pathname === '/__route/probe-v1.bin') {
-      productionProbes.push(url.href);
+    if (['blog.dcelysion.cn', 'blog.elysion.moe'].includes(url.hostname) && [probePath, versionPath].includes(url.pathname)) {
+      productionRequests.push(url.href);
+      if (url.pathname === versionPath) return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: releaseVersion() });
       await new Promise(resolve => setTimeout(resolve, url.hostname === 'blog.dcelysion.cn' ? 650 : 300));
       return route.fulfill({ status: 200, headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(probe.length), 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Length, Content-Encoding' }, body: probe });
     }
@@ -169,7 +189,7 @@ try {
   assert.equal(await production.locator('.blog-route-controls').isHidden(), true);
   assert.equal(await production.locator('.blog-route-controls').getAttribute('hidden'), '');
   await production.waitForFunction(() => document.querySelector('a.blog-link')?.getAttribute('href') === 'https://blog.elysion.moe/');
-  assert.deepEqual(productionProbes.sort(), ['https://blog.elysion.moe/__route/probe-v1.bin', 'https://blog.dcelysion.cn/__route/probe-v1.bin'].sort());
+  assert.deepEqual(productionRequests.sort(), [probePath, versionPath].flatMap(path => [`https://blog.elysion.moe${path}`, `https://blog.dcelysion.cn${path}`]).sort());
   const html = await readFile(resolve(root, 'dist/index.html'), 'utf8');
   assert.ok(!html.includes('fixture.js'));
   assert.ok(!html.includes('127.0.0.1:439'));
@@ -226,10 +246,10 @@ try {
   await fallback.waitForFunction(expected => document.querySelector('.bio-text')?.textContent !== expected, bio);
   await fallback.waitForFunction(expected => document.querySelector('.bio-text')?.textContent === expected, bio, { timeout: Math.max(10000, Array.from(bio).length * 200) });
   assert.equal(errors.length, 0, errors.join('\n'));
-  evidence.push('正式 dist 完成 hydration：入口可见、控件隐藏，自动发起两个被拦截探针并选择 CF，无真实生产请求、无夹具引用');
+  evidence.push('正式 dist 完成 hydration：入口可见、控件隐藏，自动发起被拦截的双站探针及版本请求并选择 CF，无真实生产请求、无夹具引用');
   evidence.push('正式 dist 缺少 Intl.Segmenter：bio 完整，天气初始化与城市选择继续工作，动态切换动效后打字仍能显示全文');
   await page.screenshot({ path: resolve(output, 'fixture.png'), fullPage: true });
-  await writeFile(resolve(output, 'browser-result.json'), JSON.stringify({ localFixture: true, liveProductionProbe: false, evidence, cfRequests, eoRequests, productionProbes, fonts, fontBytes, onDemandFonts, errors }, null, 2));
+  await writeFile(resolve(output, 'browser-result.json'), JSON.stringify({ localFixture: true, liveProductionProbe: false, evidence, cfRequests, eoRequests, productionRequests, fonts, fontBytes, onDemandFonts, errors }, null, 2));
   console.log(JSON.stringify({ passed: evidence, output }, null, 2));
 } finally {
   await browser?.close();

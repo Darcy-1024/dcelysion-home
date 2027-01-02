@@ -1,16 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
-import { BlogRouter, BLOG_ROUTE_KEY, BLOG_ROUTE_VERSION, BLOG_ORIGINS, PROBE_PATH, PROBE_SHA256, blogHref, chooseBlogSource, resolveBlogHref, usesManagedBlogRoute } from './blog-route';
+import { BlogRouter, BLOG_ROUTE_KEY, BLOG_ROUTE_VERSION, BLOG_ORIGINS, PROBE_BYTES, PROBE_PATH, PROBE_SHA256, VERSION_PATH, blogHref, chooseBlogSource, resolveBlogHref, usesManagedBlogRoute } from './blog-route';
 
 const bytes = new Uint8Array(Buffer.concat(Array.from({ length: 1024 }, (_, counter) => createHash('sha256').update(`dcelysion.blog-route.probe-v1:${counter}`).digest())));
 const digest = async (body: Uint8Array) => createHash('sha256').update(body).digest('hex');
 const response = (body: Uint8Array = bytes, status = 200, headers: Record<string, string> = {}) => new Response(Uint8Array.from(body), { status, headers: { 'content-type': 'application/octet-stream', ...headers } });
+const revision = 'a'.repeat(40);
+const version = {
+  schema: 1, sourceRevision: revision, releaseId: `blog-${revision}`, publicTreeSha256: 'b'.repeat(64),
+  deploymentEligible: true, buildProvenance: 'github-actions',
+  probe: { path: PROBE_PATH, bytes: PROBE_BYTES, sha256: PROBE_SHA256 },
+};
 const wait = (ms = 0) => new Promise<void>(resolve => setTimeout(resolve, ms));
-function fixture(fetcher: typeof fetch, options: Record<string, unknown> = {}) {
+function fixture(fetcher: typeof fetch, options: ConstructorParameters<typeof BlogRouter>[1] & { versionFetcher?: typeof fetch } = {}) {
   const stored = new Map<string, string>();
   const storage = () => ({ getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => { stored.set(key, value); } });
-  const router = new BlogRouter(true, { fetch: fetcher, digest, storage, timeoutMs: 25, ...options });
+  const { versionFetcher = async () => Response.json(version), ...dependencies } = options;
+  const fetchRoutes: typeof fetch = (url, init) => String(url).endsWith(VERSION_PATH) ? versionFetcher(url, init) : fetcher(url, init);
+  const router = new BlogRouter(true, { fetch: fetchRoutes, digest, storage, timeoutMs: 25, ...dependencies });
   return { router, stored, storage };
 }
 function hanging(): Promise<Response> { return new Promise(() => {}); }
@@ -24,21 +32,100 @@ test('probe fixture matches contract; exact 20% boundary and single/zero success
   assert.equal(chooseBlogSource(undefined, eo), 'edgeone');
   assert.equal(chooseBlogSource(), 'edgeone');
 });
-test('request allowlist/options, full-stream time and hash excluded from duration', async () => {
+test('request allowlist/options and independent full-stream probe timing', async () => {
   let clockCalls = 0;
   const calls: { url: string; options?: RequestInit }[] = [];
   const { router } = fixture(async (url, options) => {
     calls.push({ url: String(url), options });
     return new Response(new ReadableStream({ start(controller) { controller.enqueue(bytes.slice(0, 100)); controller.enqueue(bytes.slice(100)); controller.close(); } }), { headers: { 'content-type': 'application/octet-stream' } });
-  }, { timeoutMs: 250, now: () => [0, 8, 10, 100, 100][clockCalls++] ?? 100, digest });
+  }, {
+    timeoutMs: 250, now: () => [0, 8, 10, 100, 100][clockCalls++] ?? 100, digest,
+    versionFetcher: async (url, options) => {
+      calls.push({ url: String(url), options });
+      await wait(String(url).startsWith(BLOG_ORIGINS.cloudflare) ? 20 : 0);
+      return Response.json(version);
+    },
+  });
   const unmount = router.mount(() => {});
   await router.retest();
   assert.equal(router.snapshot.measured, true);
   assert.equal(router.snapshot.source, 'cloudflare'); // EOF at 8/10, despite validation finishing at 100.
-  assert.deepEqual(calls.map(call => call.url), Object.values(BLOG_ORIGINS).map(origin => origin + PROBE_PATH));
+  assert.deepEqual(calls.map(call => call.url), [PROBE_PATH, VERSION_PATH].flatMap(path => Object.values(BLOG_ORIGINS).map(origin => origin + path)));
   for (const { options } of calls) {
     assert.equal(options?.method, 'GET'); assert.equal(options?.credentials, 'omit'); assert.equal(options?.redirect, 'error'); assert.equal(options?.cache, 'no-store');
   }
+  unmount();
+});
+test('valid but divergent versions favor the canonical domain even when its probe fails', async () => {
+  for (const [overrides, canonicalProbeWorks] of [
+    [{ sourceRevision: 'c'.repeat(40), releaseId: `blog-${'c'.repeat(40)}` }, true],
+    [{ publicTreeSha256: 'd'.repeat(64) }, false],
+  ] as const) {
+    const { router } = fixture(async url => {
+      if (String(url).startsWith(BLOG_ORIGINS.edgeone)) {
+        if (!canonicalProbeWorks) throw new Error('probe failed');
+        await wait(10);
+      }
+      return response();
+    }, { versionFetcher: async url => Response.json(String(url).startsWith(BLOG_ORIGINS.cloudflare) ? { ...version, ...overrides } : version) });
+    const unmount = router.mount(() => {}, { autoProbe: false });
+    await router.probeOnce();
+    assert.equal(router.snapshot.source, 'edgeone');
+    router.select('cloudflare');
+    assert.equal(router.snapshot.source, 'cloudflare');
+    unmount();
+  }
+});
+test('noncanonical origin must prove deployment, revision, tree and probe contract', async () => {
+  const invalidVersions = [
+    () => new Response(null, { status: 404 }),
+    () => new Response('<html>'),
+    () => Response.json({ ...version, schema: 2 }),
+    () => Response.json({ ...version, deploymentEligible: false }),
+    () => Response.json({ ...version, buildProvenance: 'unverified' }),
+    () => Response.json({ ...version, releaseId: 'different-release' }),
+    () => Response.json({ ...version, sourceRevision: 'a' }),
+    () => Response.json({ ...version, publicTreeSha256: 123 }),
+    () => Response.json({ ...version, probe: { ...version.probe, path: '/bad.bin' } }),
+    () => Response.json({ ...version, probe: { ...version.probe, bytes: 10 } }),
+    () => Response.json({ ...version, probe: { ...version.probe, sha256: 'a'.repeat(64) } }),
+    () => Response.json({ ...version, extra: 'a'.repeat(8192) }),
+  ];
+  for (const invalid of invalidVersions) {
+    const { router } = fixture(async url => {
+      if (String(url).startsWith(BLOG_ORIGINS.edgeone)) throw new Error('offline');
+      return response();
+    }, { versionFetcher: async url => String(url).startsWith(BLOG_ORIGINS.cloudflare) ? invalid() : new Response(null, { status: 503 }) });
+    const unmount = router.mount(() => {}, { autoProbe: false });
+    await router.probeOnce();
+    assert.equal(router.snapshot.source, 'edgeone');
+    assert.equal(router.snapshot.measured, false);
+    unmount();
+  }
+});
+test('valid alternate remains available during a canonical outage and shares the deadline', async () => {
+  const canonicalSignals: AbortSignal[] = [];
+  const withOutage: typeof fetch = async (url, init) => {
+    if (String(url).startsWith(BLOG_ORIGINS.cloudflare)) return String(url).endsWith(VERSION_PATH) ? Response.json(version) : response();
+    canonicalSignals.push(init!.signal!);
+    return hanging();
+  };
+  const { router } = fixture(withOutage, { versionFetcher: withOutage });
+  const unmount = router.mount(() => {}, { autoProbe: false });
+  await router.probeOnce();
+  assert.equal(router.snapshot.source, 'cloudflare');
+  assert.equal(canonicalSignals.length, 2);
+  assert.ok(canonicalSignals.every(signal => signal.aborted));
+  unmount();
+});
+test('canonical probe success without usable metadata keeps traffic on the canonical origin', async () => {
+  const { router } = fixture(async url => {
+    if (String(url).startsWith(BLOG_ORIGINS.edgeone)) await wait(10);
+    return response();
+  }, { versionFetcher: async url => String(url).startsWith(BLOG_ORIGINS.cloudflare) ? Response.json(version) : new Response(null, { status: 503 }) });
+  const unmount = router.mount(() => {}, { autoProbe: false });
+  await router.probeOnce();
+  assert.equal(router.snapshot.source, 'edgeone');
   unmount();
 });
 test('single success survives peer failure or timeout, including nonsettling transport', async () => {

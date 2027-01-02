@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
-import { BLOG_ORIGINS, PROBE_BYTES, PROBE_PATH, PROBE_SHA256 } from '../src/lib/blog-route';
+import { BLOG_ORIGINS, PROBE_BYTES, PROBE_PATH, PROBE_SHA256, VERSION_PATH } from '../src/lib/blog-route';
 
 const runFile = promisify(execFile);
 
@@ -123,8 +123,8 @@ async function main() {
   const route = object(manifest.blogRoute, 'blogRoute');
   const origins = object(route.origins, 'blogRoute.origins');
   if (origins.cloudflare !== BLOG_ORIGINS.cloudflare || origins.edgeone !== BLOG_ORIGINS.edgeone
-    || route.probeBytes !== PROBE_BYTES || route.probePath !== PROBE_PATH || route.probeSha256 !== PROBE_SHA256) {
-    throw new Error('Blog route mismatch. Check both origins and probe path, length and digest in src/lib/blog-route.ts');
+    || route.versionPath !== VERSION_PATH || route.probeBytes !== PROBE_BYTES || route.probePath !== PROBE_PATH || route.probeSha256 !== PROBE_SHA256) {
+    throw new Error('Blog route mismatch. Check both origins, the version path and the probe path, length and digest in src/lib/blog-route.ts');
   }
   console.log('Blog origins and probe contract match.');
   const music = object(manifest.music, 'music');

@@ -44,7 +44,7 @@ corepack pnpm deploy
 corepack pnpm sync:blog -- ..\DcElysion-blog
 ```
 
-脚本调用所选博客仓库的 `scripts/export-home-sync.ts` 导出资料，并与 `src/lib/blog-route.ts` 比对两个站点域名、探针路径、字节数和摘要。如有差异，同步在写入前停止。使用 `corepack pnpm sync:blog -- --check ..\DcElysion-blog` 可只读检查。常规构建只使用本站快照。
+脚本调用所选博客仓库的 `scripts/export-home-sync.ts` 导出资料，并与 `src/lib/blog-route.ts` 比对两个站点域名、版本路径及探针路径、字节数和摘要。如有差异，同步在写入前停止。使用 `corepack pnpm sync:blog -- --check ..\DcElysion-blog` 可只读检查。常规构建只使用本站快照。
 
 - `src/data/home.json`：可单独维护的资料快照；再次同步保留主页显示名、Logo 和默认动态壁纸，其余博客资料会覆盖。
 - `public/assets/blog/`：76 张已配置随机壁纸（桌面 43 张、移动 33 张）与头像的本地副本；favicon 也来自博客。
@@ -85,7 +85,9 @@ python scripts/split-font.py
 
 生成脚本检查全部字符覆盖、分包不重叠及可变字重轴一致。即使暂时不重生成，新文字也可从其余包加载。所有分包总计约 8.93 MiB，比原整包略大；收益来自浏览器只下载实际用到的包，不是缩减字体字符或字形质量。
 
-浏览器回归先运行 `build`，再设置 `BLOG_ROUTE_BROWSER_RUNTIME` 为已安装、包含 Playwright 的运行时目录，执行 `node scripts/verify-blog-route-browser.mjs`。脚本使用本地服务和 Edge，测试时显式显示线路控件；正式构建应为博客入口可见、线路控件隐藏且自动测速开启。真实线上探针、天气和媒体请求均被拦截，结果不是线上服务验收。另验证缺少 `Intl.Segmenter` 时简介、天气和时钟仍能初始化，并保存桌面/手机截图和字体响应字节记录到 `.validation/blog-route-b/`。
+博客入口先指向规范域 `blog.dcelysion.cn`。浏览器共用 2.5 秒期限读取两站的 32 KiB 探针与 `/__route/version.json`。测速在探针数据读完时停止，版本读取和摘要校验不计入耗时。双站提交和公开树一致时，海外站 `blog.elysion.moe` 足够快才会优先。版本或公开树不同、海外站元数据不可用，或规范域探针可用但元数据不可用时，入口保留规范域。如果规范域探针失败且取不到版本，已通过探针和生产版本校验的海外站可以接替。探针以及版本中的发布资格、提交与发布标识、公开树摘要、探针声明都通过才允许自动切到海外站。结果继续在当前标签页的会话内复用，旧格式缓存会失效。
+
+浏览器回归先运行 `build`，再设置 `BLOG_ROUTE_BROWSER_RUNTIME` 为已安装、包含 Playwright 的运行时目录，执行 `node scripts/verify-blog-route-browser.mjs`。脚本使用本地服务和 Edge，测试时显式显示线路控件。正式构建应为博客入口可见、线路控件隐藏且自动测速开启。真实线上探针、版本、天气和媒体请求均被拦截，结果仅代表本地模拟。另验证缺少 `Intl.Segmenter` 时简介、天气和时钟仍能初始化，并保存桌面/手机截图和字体响应字节记录到 `.validation/blog-route-b/`。
 
 可选浏览器回归入口需先设置 `BLOG_ROUTE_BROWSER_RUNTIME`，提供 `corepack pnpm verify:browser:route`、`corepack pnpm verify:browser:wallpaper` 与 `corepack pnpm verify:browser`。这些检查仍属于本地模拟/拦截环境验收，不代表线上实测。
 
