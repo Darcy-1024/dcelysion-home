@@ -11,6 +11,17 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'resources/fonts/MiSansVF.woff2'
 OUTPUT = ROOT / 'public/assets/fonts/misans'
 
+# Curated high-frequency UI, weather, major-city and punctuation characters so
+# routine copy tweaks and common weather cities stay inside the initial chunk.
+COMMON_UI_CHARS = (
+    '返回关闭取消确认确定保存重置刷新加载切换展开收起隐藏显示全屏退出进入打开复制分享搜索设置偏好默认自动手动'
+    '成功失败错误提示通知详情更多全部关于主页首页博客链接快捷按键模式主题浅色深色透明动效柔和清晰纯净原图原画预览欣赏沉浸赏图'
+    '壁纸动态静态海报视频音频封面歌词歌单播放暂停继续停止静音音量进度循环随机顺序单曲列表精选曲目歌手专辑'
+    '天气温度体感湿度风向风力微风阵风东南西北晴阴多云小中大暴雨阵雷雪夹雾霾沙尘空气质量优良日出落今明现实时更新定位城市'
+    '北京上海广州深圳杭州南京苏州成都重庆武汉西安天津长沙郑州青岛厦门福州沈阳大连哈尔滨济南合肥南昌昆明香港澳门台北'
+    '·—…《》「」『』【】（）！？，。、：；℃°%'
+)
+
 
 def build_chunk(group):
     label, points = group
@@ -47,9 +58,10 @@ def main():
     supported = set(source_font.getBestCmap())
     axes = [(a.axisTag, a.minValue, a.maxValue) for a in source_font['fvar'].axes]
     source_font.close()
-    # Include source strings, configured names, Latin and common punctuation.
+    # Include source strings, configured names, Latin, curated UI/weather chars and common punctuation.
     # New/dynamic characters not in this set still load from the remaining chunks.
     common = set(range(32, 256)) | set(range(0x2000, 0x2070))
+    common.update(map(ord, COMMON_UI_CHARS))
     for file in sorted((ROOT / 'src').rglob('*')):
         if file.suffix in {'.svelte', '.ts', '.astro', '.json'} and '.test.' not in file.name:
             common.update(map(ord, file.read_text(encoding='utf-8')))
