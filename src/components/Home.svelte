@@ -536,6 +536,32 @@
   bind:this={homeElement}
   style={`--accent-hue: ${data.accentHue}`}
 >
+  <svg class="optical-filters" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter
+        id="blog-glass-refract"
+        x="-12%"
+        y="-24%"
+        width="124%"
+        height="148%"
+        color-interpolation-filters="sRGB"
+      >
+        <feImage
+          preserveAspectRatio="none"
+          result="xMap"
+          href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 50'%3E%3Cdefs%3E%3ClinearGradient id='x' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='rgb(255,0,0)'/%3E%3Cstop offset='10%25' stop-color='rgb(172,0,0)'/%3E%3Cstop offset='21%25' stop-color='rgb(128,0,0)'/%3E%3Cstop offset='79%25' stop-color='rgb(128,0,0)'/%3E%3Cstop offset='90%25' stop-color='rgb(84,0,0)'/%3E%3Cstop offset='100%25' stop-color='rgb(0,0,0)'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='200' height='50' fill='url(%23x)'/%3E%3C/svg%3E"
+        />
+        <feImage
+          preserveAspectRatio="none"
+          result="yMap"
+          href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 50'%3E%3Cdefs%3E%3ClinearGradient id='y' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='rgb(0,255,0)'/%3E%3Cstop offset='20%25' stop-color='rgb(0,164,0)'/%3E%3Cstop offset='35%25' stop-color='rgb(0,128,0)'/%3E%3Cstop offset='65%25' stop-color='rgb(0,128,0)'/%3E%3Cstop offset='80%25' stop-color='rgb(0,92,0)'/%3E%3Cstop offset='100%25' stop-color='rgb(0,0,0)'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='200' height='50' fill='url(%23y)'/%3E%3C/svg%3E"
+        />
+        <feComposite in="xMap" in2="yMap" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="lensMap" />
+        <feGaussianBlur in="SourceGraphic" stdDeviation="0.4" result="softSource" />
+        <feDisplacementMap in="softSource" in2="lensMap" scale="11" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
   <div class="wallpaper" aria-hidden="true">
     {#if previousWallpaper}<img class="wallpaper-image" src={previousWallpaper} alt="" />{/if}
     {#if defaultWallpaperActive}
@@ -635,7 +661,9 @@
       <div class="identity-actions">
         <!-- BLOG_ENTRY_START：入口与线路控件同步启用，开关位于 lib/blog-route.ts。 -->
         <a class="blog-link glass" href={blogUrl} target="_blank" rel="noopener noreferrer">
-          <span>进入博客</span><Icon name="arrow" size={18} />
+          <span class="blog-link-refract" aria-hidden="true"></span>
+          <span class="blog-link-caustic" aria-hidden="true"></span>
+          <span class="blog-link-label">进入博客</span><Icon name="arrow" size={18} />
         </a>
         <div class="blog-route-controls" role="group" aria-label="博客线路" hidden>
           <button type="button" aria-pressed={blogChoice === 'auto'} onclick={() => blogRouter?.select('auto')}>自动</button>

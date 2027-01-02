@@ -79,6 +79,14 @@ svg {
   flex-shrink: 0;
 }
 
+.optical-filters {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -663,6 +671,7 @@ h1 {
 
 .blog-link {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   display: inline-flex;
   justify-content: center;
@@ -676,40 +685,89 @@ h1 {
   font-weight: 400;
   letter-spacing: 0.14em;
   color: #fff;
+  text-shadow: 0 1px 8px rgba(18, 12, 28, 0.36);
   background: linear-gradient(
-    135deg,
-    hsl(var(--accent-hue) 74% 88% / 0.11) 0%,
-    hsl(var(--accent-hue) 64% 78% / 0.04) 100%
+    180deg,
+    hsl(var(--accent-hue) 74% 88% / 0.12) 0%,
+    hsl(var(--accent-hue) 64% 78% / 0.03) 54%,
+    hsl(var(--accent-hue) 70% 84% / 0.08) 100%
   );
-  border: 1px solid hsl(var(--accent-hue) 76% 90% / 0.3);
-  border-top-color: rgba(255, 255, 255, 0.36);
+  border: 1px solid hsl(var(--accent-hue) 76% 90% / 0.32);
+  border-top-color: hsl(var(--accent-hue) 72% 95% / 0.5);
+  border-bottom-color: hsl(var(--accent-hue) 72% 86% / 0.24);
   box-shadow:
-    0 4px 16px hsl(var(--accent-hue) 68% 72% / 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(10px) saturate(1.2);
-  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+    0 6px 20px hsl(var(--accent-hue) 56% 18% / 0.18),
+    inset 0 1px 0.5px hsl(var(--accent-hue) 76% 96% / 0.38),
+    inset 0 -1px 2px hsl(var(--accent-hue) 74% 88% / 0.16);
+  backdrop-filter: blur(1px) saturate(1.12);
+  -webkit-backdrop-filter: blur(1px) saturate(1.12);
   animation: spring-up 0.7s var(--ease-spring) 0.43s backwards;
 }
 
 .home.is-custom-wallpaper .blog-link {
   background: linear-gradient(
-    135deg,
-    hsl(var(--accent-hue) 70% 82% / 0.18) 0%,
-    rgba(24, 16, 36, 0.22) 100%
+    180deg,
+    hsl(var(--accent-hue) 70% 84% / 0.16) 0%,
+    rgba(24, 18, 36, 0.2) 55%,
+    hsl(var(--accent-hue) 66% 80% / 0.1) 100%
   );
+  box-shadow:
+    0 8px 24px rgba(10, 6, 20, 0.26),
+    inset 0 1px 0.5px hsl(var(--accent-hue) 76% 96% / 0.38),
+    inset 0 -1px 2px hsl(var(--accent-hue) 74% 88% / 0.18);
+}
+
+.blog-link-refract {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  backdrop-filter: url(#blog-glass-refract);
+  -webkit-backdrop-filter: url(#blog-glass-refract);
+}
+
+.blog-link-caustic {
+  position: absolute;
+  inset: 1px;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      58% 66% at calc(30% + var(--parallax-x) * 12%) calc(6% + var(--parallax-y) * 8%),
+      hsl(var(--accent-hue) 78% 94% / 0.22) 0%,
+      hsl(var(--accent-hue) 74% 88% / 0.06) 44%,
+      transparent 74%
+    ),
+    radial-gradient(
+      50% 56% at calc(72% - var(--parallax-x) * 10%) calc(96% - var(--parallax-y) * 6%),
+      hsl(var(--accent-hue) 76% 88% / 0.14) 0%,
+      transparent 68%
+    ),
+    linear-gradient(
+      180deg,
+      hsl(var(--accent-hue) 74% 94% / 0.1) 0%,
+      transparent 26%,
+      transparent 78%,
+      hsl(var(--accent-hue) 74% 88% / 0.09) 100%
+    );
+  opacity: 0.78;
+  transition: opacity 0.32s ease;
 }
 
 .blog-link::before {
   content: '';
   position: absolute;
   inset: -40% auto -40% -65%;
+  z-index: 1;
   width: 40%;
   background: linear-gradient(
     105deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.05) 30%,
-    rgba(255, 255, 255, 0.22) 50%,
-    rgba(255, 255, 255, 0.04) 70%,
+    hsl(var(--accent-hue) 76% 94% / 0.04) 28%,
+    hsl(var(--accent-hue) 78% 95% / 0.22) 50%,
+    hsl(var(--accent-hue) 76% 94% / 0.04) 72%,
     transparent 100%
   );
   transform: skewX(-18deg) translateX(0);
@@ -717,10 +775,10 @@ h1 {
   transition: transform 0.72s var(--ease-spring);
 }
 
-.blog-link span,
+.blog-link-label,
 .blog-link svg {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
 .blog-link svg {
@@ -1860,15 +1918,22 @@ input[type='range']::-moz-range-thumb {
 
   .blog-link:hover {
     background: linear-gradient(
-      135deg,
-      hsl(var(--accent-hue) 84% 90% / 0.34) 0%,
-      hsl(var(--accent-hue) 74% 80% / 0.2) 100%
+      180deg,
+      hsl(var(--accent-hue) 80% 90% / 0.24) 0%,
+      hsl(var(--accent-hue) 70% 82% / 0.09) 54%,
+      hsl(var(--accent-hue) 74% 86% / 0.16) 100%
     );
-    border-color: hsl(var(--accent-hue) 86% 92% / 0.56);
+    border-color: hsl(var(--accent-hue) 82% 92% / 0.54);
+    border-top-color: hsl(var(--accent-hue) 78% 96% / 0.72);
     box-shadow:
-      0 10px 30px hsl(var(--accent-hue) 76% 74% / 0.28),
-      inset 0 1px 0 rgba(255, 255, 255, 0.42);
+      0 10px 28px hsl(var(--accent-hue) 64% 64% / 0.24),
+      inset 0 1px 1px hsl(var(--accent-hue) 78% 96% / 0.54),
+      inset 0 -1px 2.5px hsl(var(--accent-hue) 78% 90% / 0.24);
     transform: translateY(-2px);
+  }
+
+  .blog-link:hover .blog-link-caustic {
+    opacity: 1;
   }
 
   .blog-link:hover::before {
@@ -2527,12 +2592,16 @@ input[type='range']::-moz-range-thumb {
 
 @media (prefers-reduced-transparency: reduce) {
   .glass,
+  .blog-link-refract,
   .panel,
   .home.is-custom-wallpaper {
     --glass-bg: rgba(24, 19, 34, 0.94);
     --glass-border: rgba(255, 255, 255, 0.26);
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+  }
+  .blog-link {
+    background: rgba(34, 24, 48, 0.94);
   }
   .panel {
     background: rgba(24, 19, 34, 0.97);
